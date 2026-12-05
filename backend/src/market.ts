@@ -7,11 +7,16 @@ const token = z.object({
   platforms: z.record(z.string(), z.string().nullable()),
   issuer_details: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
 });
+const assetImage = z.union([
+  z.string(),
+  z.object({ large: z.string().nullish(), small: z.string().nullish(), thumb: z.string().nullish() })
+    .transform(image => image.large ?? image.small ?? image.thumb ?? null),
+]).nullish();
 const asset = z.object({
   id: z.string(), symbol: z.string(), name: z.string(), asset_type: z.string(),
-  image: z.string().nullable().optional(), tokens: z.array(token).optional(),
+  image: assetImage, tokens: z.array(token).optional(),
 });
-const rwaIds = ['nvidia', 'tesla', 'apple', 'microsoft', 'alphabet-class-a', 'amazon-com',
+const rwaIds = ['nvidia', 'tesla', 'apple', 'microsoft', 'alphabet-class-a', 'amazon',
   'spdr-s-p-500-etf-trust', 'invesco-qqq-etf'];
 const starterCatalog = [
   ['nvidia', 'nvidia-xstock', 'NVDAx', 'NVIDIA xStock', 'stock', 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh'],
@@ -24,6 +29,10 @@ const starterCatalog = [
   assetId, coinId, ticker, name, assetType, mint, issuer: 'xStocks' as string | null, image: null as string | null,
 }));
 const marketKey = process.env.COINGECKO_API_KEY;
+const source = marketKey ? 'CoinGecko' : 'CoinGecko / GeckoTerminal';
+// Vercel Runtime Cache persists across deployments. Keep anonymous data away
+// from authenticated catalogs, pool selection, and charts.
+const cachePrefix = marketKey ? `coingecko-${analyst ? 'pro' : 'demo'}:` : '';
 
 async function coingecko(path: string, query: Record<string, string> = {}, onchain = false) {
   const base = onchain && !marketKey ? 'https://api.geckoterminal.com/api/v2' :
@@ -32,13 +41,13 @@ async function coingecko(path: string, query: Record<string, string> = {}, oncha
   if (marketKey) headers[analyst ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key'] = marketKey;
   const url = new URL(base + (onchain && marketKey ? '/onchain' : '') + path);
   url.search = new URLSearchParams(query).toString();
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(7000) });
+  const response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(7000) });
   if (!response.ok) throw new HttpError(response.status === 429 ? 429 : 502, 'CoinGecko data unavailable');
   return response.json();
 }
 
 export function catalog() {
-  return cached('catalog', 21600, 86400, async () => {
+  return cached(cachePrefix + 'catalog', 21600, 86400, async () => {
     if (!marketKey) return starterCatalog;
     await reserveMarketCalls(rwaIds.length);
     const rows = await Promise.allSettled(rwaIds.map(async id => {
@@ -68,7 +77,7 @@ const tokenMetadata = z.object({ data: z.object({ attributes: z.object({
 
 export async function stockDecimals(address: string) {
   await stock(address);
-  const { value } = await cached('decimals:' + address, 86400, 604800, async () => {
+  const { value } = await cached(cachePrefix + 'decimals:' + address, 86400, 604800, async () => {
     await reserveMarketCalls(1);
     const { data } = tokenMetadata.parse(await coingecko('/networks/solana/tokens/' + address, {}, true));
     if (data.attributes.address !== address) throw new HttpError(502, 'Token metadata does not match');
@@ -94,7 +103,7 @@ function finite(value: string | number | null | undefined) {
 
 export async function markets() {
   const { value: tokens, stale: catalogStale } = await catalog();
-  const prices = await cached(marketKey ? 'prices:coins' : 'prices:onchain', analyst ? 25 : 600, 1800, async () => {
+  const prices = await cached(cachePrefix + (marketKey ? 'prices:coins' : 'prices:onchain'), analyst ? 25 : 600, 1800, async () => {
     await reserveMarketCalls(1);
     if (marketKey) return z.array(marketRow).parse(await coingecko('/coins/markets', {
       vs_currency: 'usd', ids: [...new Set(tokens.map(item => item.coinId))].join(','),
@@ -114,7 +123,7 @@ export async function markets() {
   });
   const byId = new Map(prices.value.map(item => [item.id, item]));
   return {
-    source: marketKey ? 'CoinGecko' : 'CoinGecko / GeckoTerminal',
+    source,
     fetchedAt: new Date(prices.fetchedAt).toISOString(), stale: catalogStale || prices.stale,
     stocks: tokens.map(item => {
       const price = byId.get(item.coinId);
@@ -144,7 +153,7 @@ export const intervals = {
 
 export async function candles(address: string, interval: keyof typeof intervals) {
   await stock(address);
-  const pool = await cached('pool:' + address, 21600, 86400, async () => {
+  const pool = await cached(cachePrefix + 'pool:' + address, 21600, 86400, async () => {
     await reserveMarketCalls(1);
     const response = pools.parse(await coingecko('/networks/solana/tokens/' + address + '/pools', {}, true));
     const expected = 'solana_' + address;
@@ -155,7 +164,7 @@ export async function candles(address: string, interval: keyof typeof intervals)
     return { address: match.attributes.address, token: match.relationships.base_token.data.id === expected ? 'base' : 'quote' };
   });
   const [unit, aggregate] = intervals[interval];
-  const candleCache = await cached('candles:' + pool.value.address + ':' + pool.value.token + ':' + interval,
+  const candleCache = await cached(cachePrefix + 'candles:' + pool.value.address + ':' + pool.value.token + ':' + interval,
     analyst ? 60 : 600, 3600, async () => {
       await reserveMarketCalls(1);
       const body = ohlcv.parse(await coingecko('/networks/solana/pools/' + pool.value.address + '/ohlcv/' + unit,
@@ -163,7 +172,7 @@ export async function candles(address: string, interval: keyof typeof intervals)
       return body.data.attributes.ohlcv_list.sort((a, b) => a[0] - b[0]);
     });
   return {
-    source: 'CoinGecko / GeckoTerminal', pool: pool.value.address, mint: address, interval,
+    source, pool: pool.value.address, mint: address, interval,
     fetchedAt: new Date(candleCache.fetchedAt).toISOString(), stale: pool.stale || candleCache.stale,
     candles: candleCache.value,
   };

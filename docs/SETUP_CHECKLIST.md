@@ -2,7 +2,7 @@
 
 ## Сегодня
 
-- [ ] **CoinGecko Analyst.** Подай заявку от своего имени до **13 декабря 2026 года, 00:59 по Варшаве**. Для заявки понадобятся email, имя, ссылка на профиль Superteam Earn и страна проживания. Когда придёт ключ, сохрани его как `COINGECKO_API_KEY` в Production Vercel и установи `COINGECKO_PLAN=analyst`. Доступ для участников действует до 31 декабря и включает REST и WebSocket. Серверный API использует REST. [Форма заявки](https://tally.so/r/4arjxO) · [Правила трека](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data)
+- [x] **CoinGecko Analyst.** Ключ сохранён как серверный секрет `COINGECKO_API_KEY` в Vercel Production. Backend с `COINGECKO_PLAN=analyst` получает каталог, котировки и свечи через CoinGecko Pro REST. [CoinGecko Pro API](https://docs.coingecko.com/reference/authentication)
 - [x] **Firebase на Android.** Проект `tabstocks` создан, приложение `app.tabstocks` зарегистрировано. Локальный клиентский файл находится в `app/android/app/google-services.json`. FCM и Crashlytics подключены к сборке. [Проект Firebase](https://console.firebase.google.com/project/tabstocks/settings/general)
 - [x] **Доступ backend к Firebase.** Production Vercel получает право читать и обновлять Firestore и отправлять FCM через Workload Identity Federation. Регистрации устройств и оповещения хранятся в Firestore. Сквозная проверка оповещения потребует регистрации устройства через API. [Настройка OIDC](https://vercel.com/docs/oidc/gcp)
 - [x] **GitHub.** Для разработки используется приватный репозиторий [heymike777/tab-stocks](https://github.com/heymike777/tab-stocks). Видимость для подачи решается отдельно.
