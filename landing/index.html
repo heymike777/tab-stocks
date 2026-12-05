@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="TabStocks is an Android terminal for tokenized stocks and ETFs on Solana. Explore the starter market and see the Android preview.">
+    <meta name="theme-color" content="#101418">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="TabStocks | Tokenized stocks on Solana">
+    <meta property="og:description" content="An Android terminal for tokenized stocks and ETFs on Solana.">
+    <title>TabStocks | Tokenized stocks on Solana</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="market.js" defer></script>
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="wordmark" href="#top">Tab<span>Stocks</span></a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="#markets">Markets</a>
+          <a href="#android">Android preview</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="container hero" aria-labelledby="hero-title">
+        <div>
+          <h1 id="hero-title">Stocks meet<br>Solana.</h1>
+          <p>An Android terminal for tokenized stocks and ETFs.</p>
+          <a class="primary-link" href="#markets">Explore markets</a>
+        </div>
+        <figure class="hero-preview" data-slot="android-wallet" data-kind="product">
+          <div class="preview-stage">
+            <img class="preview-image" src="assets/wallet-preview.webp" width="1080" height="970" alt="TabStocks on Android showing the Wallet setup screen, the Connect wallet button, and enabled notifications" fetchpriority="high">
+          </div>
+          <figcaption>Wallet setup in the Android preview</figcaption>
+        </figure>
+      </section>
+
+      <section id="markets" class="market" aria-labelledby="market-title">
+        <div class="container section-grid">
+          <div class="section-heading">
+            <h2 id="market-title">From stocks<br>to ETFs.</h2>
+            <p>Six tokenized assets from the starter catalog.</p>
+          </div>
+          <div class="catalog">
+            <div class="market-filters" role="group" aria-label="Filter by asset type" hidden>
+              <button type="button" value="all" aria-pressed="true">All assets</button>
+              <button type="button" value="stock" aria-pressed="false">Stocks</button>
+              <button type="button" value="etf" aria-pressed="false">ETFs</button>
+            </div>
+            <table class="asset-table" aria-label="TabStocks starter catalog">
+              <thead>
+                <tr><th scope="col">Underlying asset</th><th scope="col">Token</th><th scope="col">Type</th></tr>
+              </thead>
+              <tbody>
+                <tr data-type="stock"><th scope="row">NVIDIA</th><td>NVDAx</td><td>Stock</td></tr>
+                <tr data-type="stock"><th scope="row">Tesla</th><td>TSLAx</td><td>Stock</td></tr>
+                <tr data-type="stock"><th scope="row">Microsoft</th><td>MSFTx</td><td>Stock</td></tr>
+                <tr data-type="stock"><th scope="row">Alphabet</th><td>GOOGLx</td><td>Stock</td></tr>
+                <tr data-type="etf"><th scope="row">S&amp;P 500</th><td>SPYx</td><td>ETF</td></tr>
+                <tr data-type="etf"><th scope="row">Nasdaq-100</th><td>QQQx</td><td>ETF</td></tr>
+              </tbody>
+            </table>
+            <p class="sr-only" role="status" id="filter-status"></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="android" class="container section-grid release" aria-labelledby="android-title">
+        <div class="section-heading">
+          <h2 id="android-title">Built for Android.</h2>
+        </div>
+        <dl class="release-notes">
+          <div>
+            <dt>In the Android preview</dt>
+            <dd>Connect a Solana wallet and sign a test message or simulated transaction with an empty wallet.</dd>
+          </div>
+          <div>
+            <dt>In development</dt>
+            <dd>Market charts, watchlists, price alerts and token swaps.</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <a class="wordmark" href="#top">Tab<span>Stocks</span></a>
+        <a class="footer-link" href="#top">Back to top</a>
+      </div>
+    </footer>
+  </body>
+</html>

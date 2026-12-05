@@ -2,6 +2,10 @@
 
 TabStocks is an Android terminal for tokenized stocks and ETFs on Solana, in development for the Long Tail Seeker track. The first milestone exercises wallet connection, message signing and transaction signing with a zero-balance test wallet.
 
+## Landing page
+
+The static landing page is in [`landing/`](landing/). From the repository root, run `python3 -m http.server 4180 --bind 127.0.0.1 --directory landing` and open `http://127.0.0.1:4180`. The page uses local assets and has no build step.
+
 ## Setup
 
 Use Node.js 22.11 or newer, JDK 17 and the Android SDK. Start an Android emulator or connect an Android device with USB debugging enabled. From the repository root:
