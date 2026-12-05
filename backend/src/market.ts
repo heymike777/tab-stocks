@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import catalogTypes from './catalog-types.json' with { type: 'json' };
 import { analyst, cached, HttpError, reserveMarketCalls } from './services.js';
 
 export const mint = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
@@ -16,6 +18,25 @@ const asset = z.object({
   id: z.string(), symbol: z.string(), name: z.string(), asset_type: z.string(),
   image: assetImage, tokens: z.array(token).optional(),
 });
+const issuerToken = token.pick({ id: true, symbol: true, name: true, platforms: true });
+const issuerCatalog = z.object({ id: z.string(), tokens: z.array(issuerToken) });
+const equityTypes = z.enum(['stock', 'etf']);
+type EquityType = z.infer<typeof equityTypes>;
+const tokenCategories = z.object({ categories: z.array(z.string()), preview_listing: z.boolean().optional() });
+const catalogMetadata = z.object({
+  assetTypes: z.record(z.string(), equityTypes),
+  previews: z.array(z.string()),
+}).parse(catalogTypes);
+// CoinGecko's paginated market categories omit some issuer tokens. Seed type
+// metadata from their individual coin or linked RWA records.
+const verifiedTypes = new Map(Object.entries(catalogMetadata.assetTypes));
+const previewListings = new Set(catalogMetadata.previews);
+const issuers = [
+  { id: 'xstocks-ecosystem', name: 'xStocks' },
+  { id: 'ondo-tokenized-assets', name: 'Ondo Finance' },
+  { id: 'backpack-securities-ecosystem', name: 'Backpack Securities' },
+  { id: 'securitize-ecosystem', name: 'Securitize' },
+];
 const rwaIds = ['nvidia', 'tesla', 'apple', 'microsoft', 'alphabet-class-a', 'amazon',
   'spdr-s-p-500-etf-trust', 'invesco-qqq-etf'];
 const starterCatalog = [
@@ -46,7 +67,19 @@ async function coingecko(path: string, query: Record<string, string> = {}, oncha
   return response.json();
 }
 
-export function catalog() {
+type CatalogItem = {
+  assetId?: string;
+  coinId: string;
+  ticker: string;
+  name: string;
+  assetType: string;
+  mint: string;
+  issuer: string | null;
+  image: string | null;
+  preview?: boolean;
+};
+
+function starterAssets() {
   return cached(cachePrefix + 'catalog', 21600, 86400, async () => {
     if (!marketKey) return starterCatalog;
     await reserveMarketCalls(rwaIds.length);
@@ -62,6 +95,77 @@ export function catalog() {
     }));
     const stocks = rows.flatMap(row => row.status === 'fulfilled' ? row.value : []);
     return [...new Map([...starterCatalog, ...stocks].map(item => [item.mint, item])).values()];
+  });
+}
+
+function batches<T>(items: T[], max: number) {
+  const result: T[][] = [];
+  for (let start = 0; start < items.length; start += max) result.push(items.slice(start, start + max));
+  return result;
+}
+
+function membershipKey(ids: string[]) {
+  return createHash('sha256').update(ids.join(',')).digest('hex');
+}
+
+async function classifyNewTokens(ids: string[]) {
+  type NewToken = { assetType: EquityType | null; preview: boolean };
+  if (!ids.length) return new Map<string, NewToken>();
+  const cache = await cached(cachePrefix + 'new-token-types:' + membershipKey(ids), 21600, 86400, async () => {
+    await reserveMarketCalls(ids.length);
+    const types: [string, NewToken][] = [];
+    for (const batch of batches(ids, 8)) {
+      types.push(...await Promise.all(batch.map(async (id): Promise<[string, NewToken]> => {
+        const { categories, preview_listing } = tokenCategories.parse(await coingecko('/coins/' + encodeURIComponent(id), {
+          localization: 'false', tickers: 'false', market_data: 'false', community_data: 'false', developer_data: 'false',
+        }));
+        const assetType = categories.includes('Tokenized Exchange-Traded Funds (ETFs)') ? 'etf' :
+          categories.includes('Tokenized Stocks') ? 'stock' : null;
+        return [id, { assetType, preview: preview_listing === true }];
+      })));
+    }
+    return types;
+  });
+  return new Map(cache.value);
+}
+
+export function catalog(): Promise<{ value: CatalogItem[]; stale: boolean }> {
+  if (!analyst) return starterAssets();
+  return cached(cachePrefix + 'catalog:issuers-v2', 21600, 86400, async () => {
+    await reserveMarketCalls(issuers.length);
+    const [legacy, ...listings] = await Promise.all([
+      starterAssets(),
+      ...issuers.map(async issuer => {
+        const response = issuerCatalog.parse(await coingecko('/rwas/issuers/' + issuer.id));
+        if (response.id !== issuer.id) throw new HttpError(502, 'CoinGecko issuer does not match');
+        return response.tokens.flatMap(item => {
+          const address = mint.safeParse(item.platforms.solana);
+          if (!address.success) return [];
+          return [{ coinId: item.id, ticker: item.symbol.toUpperCase(), name: item.name, mint: address.data, issuer: issuer.name }];
+        });
+      }),
+    ] as const);
+    const listed = listings.flat();
+    const newIds = [...new Set(listed.map(item => item.coinId).filter(id => !verifiedTypes.has(id)))].sort();
+    const discovered = await classifyNewTokens(newIds);
+    const legacyByMint = new Map(legacy.value.map(item => [item.mint, item]));
+    const byMint = new Map<string, CatalogItem>();
+    for (const item of listed) {
+      const previous = legacyByMint.get(item.mint);
+      const newToken = discovered.get(item.coinId);
+      const assetType = previous?.assetType ?? verifiedTypes.get(item.coinId) ?? newToken?.assetType;
+      if (!assetType || byMint.has(item.mint)) continue;
+      byMint.set(item.mint, {
+        ...item, assetType, assetId: previous?.assetId, image: previous?.image ?? null,
+        preview: previewListings.has(item.coinId) || newToken?.preview,
+      });
+    }
+    if (!byMint.size) throw new HttpError(502, 'No Solana stocks found in CoinGecko issuer catalogs');
+    const preferred = legacy.value.flatMap(item => {
+      const match = byMint.get(item.mint);
+      return match ? [match] : [];
+    });
+    return [...new Map([...preferred, ...byMint.values()].map(item => [item.mint, item])).values()];
   });
 }
 
@@ -113,34 +217,48 @@ function sampleTrend(values: (number | null)[]) {
 
 export async function markets() {
   const { value: tokens, stale: catalogStale } = await catalog();
-  const prices = await cached(cachePrefix + (marketKey ? 'prices:with-trends' : 'prices:onchain'), analyst ? 25 : 600, 1800, async () => {
-    await reserveMarketCalls(1);
-    if (marketKey) return z.array(marketRow).parse(await coingecko('/coins/markets', {
-      vs_currency: 'usd', ids: [...new Set(tokens.map(item => item.coinId))].join(','), sparkline: 'true',
-    }));
-    const addresses = tokens.map(item => item.mint).join(',');
-    const data = tokenPrices.parse(await coingecko('/simple/networks/solana/token_price/' + addresses,
-      { include_24hr_vol: 'true', include_24hr_price_change: 'true' }, true)).data.attributes;
-    return tokens.map(item => {
-      const lastTrade = finite(data.last_trade_timestamp?.[item.mint]);
-      return {
-        id: item.coinId, current_price: finite(data.token_prices[item.mint]), image: null,
-        total_volume: finite(data.h24_volume_usd?.[item.mint]),
-        price_change_percentage_24h: finite(data.h24_price_change_percentage?.[item.mint]),
-        last_updated: lastTrade && lastTrade > 0 ? new Date(lastTrade * 1000).toISOString() : null,
-        sparkline_in_7d: null,
-      };
-    });
-  });
+  const ids = [...new Set(tokens.map(item => item.coinId))].sort();
+  const priceBatches = batches(ids, 150);
+  // Keep the full-feed price refresh within half of the 15,000-call daily
+  // budget when traffic is continuous, leaving room for charts and metadata.
+  const prices = await cached(
+    cachePrefix + (marketKey ? 'prices:with-trends-v2:' + membershipKey(ids) : 'prices:onchain'),
+    analyst ? Math.max(25, priceBatches.length * 12) : 600,
+    1800,
+    async () => {
+      if (marketKey) {
+        await reserveMarketCalls(priceBatches.length);
+        const rows = await Promise.all(priceBatches.map(batch => coingecko('/coins/markets', {
+          vs_currency: 'usd', ids: batch.join(','), per_page: String(batch.length), sparkline: 'true',
+        })));
+        return rows.flatMap(page => z.array(marketRow).parse(page));
+      }
+      await reserveMarketCalls(1);
+      const addresses = tokens.map(item => item.mint).join(',');
+      const data = tokenPrices.parse(await coingecko('/simple/networks/solana/token_price/' + addresses,
+        { include_24hr_vol: 'true', include_24hr_price_change: 'true' }, true)).data.attributes;
+      return tokens.map(item => {
+        const lastTrade = finite(data.last_trade_timestamp?.[item.mint]);
+        return {
+          id: item.coinId, current_price: finite(data.token_prices[item.mint]), image: null,
+          total_volume: finite(data.h24_volume_usd?.[item.mint]),
+          price_change_percentage_24h: finite(data.h24_price_change_percentage?.[item.mint]),
+          last_updated: lastTrade && lastTrade > 0 ? new Date(lastTrade * 1000).toISOString() : null,
+          sparkline_in_7d: null,
+        };
+      });
+    },
+  );
   const byId = new Map(prices.value.map(item => [item.id, item]));
   return {
     source,
     fetchedAt: new Date(prices.fetchedAt).toISOString(), stale: catalogStale || prices.stale,
-    stocks: tokens.map(item => {
+    stocks: tokens.flatMap(({ preview, ...item }) => {
       const price = byId.get(item.coinId);
-      return { ...item, image: price?.image ?? item.image, priceUsd: price?.current_price ?? null,
+      if (preview && price?.current_price == null) return [];
+      return [{ ...item, image: price?.image ?? item.image, priceUsd: price?.current_price ?? null,
         change24h: price?.price_change_percentage_24h ?? null, volume24hUsd: price?.total_volume ?? null,
-        priceUpdatedAt: price?.last_updated ?? null, trend7d: price?.sparkline_in_7d?.price ?? null };
+        priceUpdatedAt: price?.last_updated ?? null, trend7d: price?.sparkline_in_7d?.price ?? null }];
     }),
   };
 }
