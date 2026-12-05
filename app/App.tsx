@@ -7,6 +7,7 @@ import { api, ApiError, type AlertInput, type MarketSnapshot, type PriceAlert, t
 import { BottomTabs, type Tab } from './BottomTabs';
 import { revokeNotificationRegistration } from './firebaseRuntime';
 import { Action, Attribution, colors, errorMessage, Message, ui } from './interface';
+import { LegalLinks } from './LegalLinks';
 import { BoardHeader, filterStocks, type MarketCategory, StockCard } from './MarketBoard';
 import { MarketChart } from './Markets';
 import { Notifications } from './Notifications';
@@ -243,12 +244,21 @@ export default function App() {
   const watchlistTab = !selectedMint && tab === 'Watchlist';
   const alertTab = !selectedMint && tab === 'Alerts';
   const walletTab = !selectedMint && tab === 'Wallet';
+  const showsQuotes = stocksTab || watchlistTab || Boolean(selectedMint);
   const cards = useMemo(() => {
     const stocks = market?.stocks ?? [];
     if (stocksTab) return filterStocks(stocks, query, category);
     if (watchlistTab && token && watchlist) return stocks.filter(item => watchlist.includes(item.mint));
     return [];
   }, [category, market, query, stocksTab, token, watchlist, watchlistTab]);
+
+  useEffect(() => {
+    if (!showsQuotes) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active' && !inFlight.current) setMarketVersion(value => value + 1);
+    }, 45000);
+    return () => clearInterval(timer);
+  }, [showsQuotes]);
 
   function selectTab(next: Tab) {
     setSelectedMint(undefined);
@@ -273,7 +283,7 @@ export default function App() {
           keyExtractor={stock => stock.mint}
           contentContainerStyle={ui.content}
           keyboardShouldPersistTaps="handled"
-          refreshControl={stocksTab || watchlistTab || selectedMint
+          refreshControl={showsQuotes
             ? <RefreshControl refreshing={marketLoading && Boolean(market)} onRefresh={refreshMarkets} tintColor={colors.green} colors={[colors.green]} />
             : undefined}
           renderItem={({ item, index }) => (
@@ -407,6 +417,8 @@ export default function App() {
                 </View>
               )}
 
+              {walletTab && Platform.OS === 'android' && <LegalLinks />}
+
               <Notifications visible={alertTab} onToken={setDeviceToken} onOpenAsset={openAsset} />
               {alertTab && token && deviceStatus ? <Message>{deviceStatus}</Message> : null}
               {alertTab && token && deviceStatus.startsWith('Could not') && (
@@ -414,7 +426,7 @@ export default function App() {
               )}
             </View>
           }
-          ListFooterComponent={market && (stocksTab || (watchlistTab && cards.length > 0)) ? (
+          ListFooterComponent={market && watchlistTab && cards.length > 0 ? (
             <View style={styles.attribution}><Attribution source={market.source} /></View>
           ) : undefined}
         />

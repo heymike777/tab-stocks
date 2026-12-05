@@ -78,7 +78,7 @@ export function Message({ children, error }: { children: ReactNode; error?: bool
   return <Text accessibilityLiveRegion="polite" style={error ? ui.error : ui.body}>{children}</Text>;
 }
 
-export function Attribution({ source }: { source: string }) {
+export function Attribution({ source, compact }: { source: string; compact?: boolean }) {
   const onchain = source.includes('GeckoTerminal');
   return (
     <Text
@@ -88,7 +88,8 @@ export function Attribution({ source }: { source: string }) {
       }}
       style={ui.detail}
     >
-      {onchain ? 'Market data by GeckoTerminal (CoinGecko)' : 'Market data by CoinGecko'}
+      {compact ? (onchain ? 'GeckoTerminal' : 'CoinGecko') :
+        onchain ? 'Market data by GeckoTerminal (CoinGecko)' : 'Market data by CoinGecko'}
     </Text>
   );
 }

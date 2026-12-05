@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { MarketSnapshot, Stock } from './api';
-import { colors, ui, usd } from './interface';
+import { Attribution, colors, ui, usd } from './interface';
 
 const categories = ['All', 'Stocks', 'ETFs'] as const;
 export type MarketCategory = typeof categories[number];
@@ -41,10 +41,11 @@ export function BoardHeader({ snapshot, query, category, count, onSearch, onCate
           </View>
           <Text style={styles.brandText}>TabStocks</Text>
         </View>
-        {updated ? (
+        {updated && snapshot ? (
           <View style={styles.timestamp}>
-            <View style={[styles.statusDot, snapshot?.stale && styles.statusStale]} />
-            <Text style={ui.detail}>{snapshot?.stale ? 'Cached ' : 'Updated '}{updatedTime.format(timestamp)}</Text>
+            <Attribution source={snapshot.source} compact />
+            <View style={[styles.statusDot, snapshot.stale && styles.statusStale]} />
+            <Text style={ui.detail}>{snapshot.stale ? 'Cached ' : ''}{updatedTime.format(timestamp)}</Text>
           </View>
         ) : null}
       </View>
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
   markShort: { height: 6, marginTop: 3 },
   markTall: { height: 13, marginBottom: 2 },
   brandText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  timestamp: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  timestamp: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', flexShrink: 1, gap: 6 },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.green },
   statusStale: { backgroundColor: '#dfa96a' },
   title: { color: colors.text, fontSize: 38, fontWeight: '700', letterSpacing: -1.5 },
