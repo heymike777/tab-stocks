@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.tabstocks",
+      "sha256_cert_fingerprints": [
+        "F1:BC:CB:B6:DA:F0:3B:AF:86:40:C0:68:3D:1C:65:A8:01:71:27:86:E2:18:9E:F8:D0:B2:CB:B1:67:FC:D6:A7"
+      ]
+    }
+  }
+]

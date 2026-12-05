@@ -28,9 +28,13 @@ Crashlytics collects Android crashes and unhandled React Native errors in config
 
 The [wallet adapter](app/wallet.ts) uses Seeker Connect on a Solana Mobile Seeker. The native **Connect with Seeker** button is available when the SDK detects the certified wallet. The app signs a short-lived server challenge for its API session. Market data is readable on other devices.
 
-On a physical Seeker, set up Seeker Wallet, open TabStocks, tap **Connect with Seeker** and approve both the connection and the sign-in message. For Android wallet identity verification, publish a Digital Asset Links statement at `https://tabstocks.app/.well-known/assetlinks.json` for `app.tabstocks` with the SHA-256 fingerprint of the certificate that actually signs the distributed APK. [Mobile Wallet Adapter identity verification](https://solana-mobile.github.io/mobile-wallet-adapter/spec/spec.html#dapp-identity-verification)
+On a physical Seeker, set up Seeker Wallet, open TabStocks, tap **Connect with Seeker** and approve both the connection and the sign-in message. The domain publishes the [Digital Asset Links statement](https://tabstocks.app/.well-known/assetlinks.json) for `app.tabstocks` and the release signing certificate. [Mobile Wallet Adapter identity verification](https://solana-mobile.github.io/mobile-wallet-adapter/spec/spec.html#dapp-identity-verification)
 
 The [trade screen](app/Trade.tsx) gets a Jupiter Swap v2 quote from the backend. After reviewing the output and minimum received, tap **Sign and submit swap** to sign in Seeker Wallet and forward the signed transaction to Jupiter for submission on Solana mainnet. **Test wallet signature** attempts to sign an expired memo-only transaction for a no-broadcast check.
+
+## Signed Android APK
+
+Run `scripts/release.sh` from the repository root to build the signed ARM64 APK at `app/android/app/build/outputs/apk/release/app-release.apk`. The script reads Gradle signing settings from the private configuration at `~/Projects/keys/tabstocks-android/signing.env`, or from `TABSTOCKS_SIGNING_ENV_FILE` when set. Keep the keystore and its password backed up securely outside the repository. Use `apksigner verify --print-certs` to compare each release's certificate with the published Digital Asset Links statement.
 
 ## Backend API
 
