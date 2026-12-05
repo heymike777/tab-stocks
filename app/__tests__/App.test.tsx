@@ -1,16 +1,17 @@
 import React from 'react';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
 import { Platform, TextInput } from 'react-native';
+import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import App from '../App';
 import { Action } from '../interface';
-import { connectWallet, signWalletMessage, signWalletTransaction, type WalletSession } from '../wallet';
+import { connectWallet, seekerAvailable, signWalletMessage, signWalletTransaction, type WalletSession } from '../wallet';
 
 jest.mock('../Notifications', () => ({ Notifications: () => null }));
 jest.mock('@solana-mobile/seeker-connect-react-native', () => ({
   SeekerConnectButton: 'SeekerConnectButton',
 }));
 jest.mock('../wallet', () => ({
-  seekerAvailable: jest.fn().mockResolvedValue(false),
+  seekerAvailable: jest.fn(),
   connectWallet: jest.fn(),
   signWalletMessage: jest.fn(),
   signWalletTransaction: jest.fn(),
@@ -24,7 +25,7 @@ const mint = 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh';
 const wallet = '11111111111111111111111111111111';
 const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const base = 'https://api.tabstocks.app';
-const session = { kind: 'mwa', address: wallet } as WalletSession;
+const session = { address: wallet } as WalletSession;
 const challenge = { challenge: 'challenge-id', message: 'exact server-issued text' };
 
 function action(root: ReactTestInstance, label: string) {
@@ -33,10 +34,11 @@ function action(root: ReactTestInstance, label: string) {
   return candidate.props.onPress as () => void;
 }
 
-test('signs in, reads the catalog and chart, saves the stock and submits only the reviewed swap', async () => {
+test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter swap', async () => {
+  jest.mocked(seekerAvailable).mockResolvedValue(true);
   jest.mocked(connectWallet).mockResolvedValue(session);
-  jest.mocked(signWalletMessage).mockResolvedValue({ session, signature: 'detached-signature' });
-  jest.mocked(signWalletTransaction).mockResolvedValue({ session, signedTransaction: 'signed-transaction' });
+  jest.mocked(signWalletMessage).mockResolvedValue('detached-signature');
+  jest.mocked(signWalletTransaction).mockResolvedValue('signed-transaction');
   const calls = jest.fn(async (_url: string, _options: RequestInit) => ({ ok: true, status: 200, json: async () => ({}) }));
   calls.mockImplementation(async (url, options) => {
     const path = url.slice(base.length);
@@ -77,7 +79,8 @@ test('signs in, reads the catalog and chart, saves the stock and submits only th
   try {
     await ReactTestRenderer.act(async () => { app = ReactTestRenderer.create(<App />); });
     const root = app!.root;
-    await ReactTestRenderer.act(async () => { action(root, 'Connect wallet')(); });
+    await ReactTestRenderer.act(async () => { root.findByType(SeekerConnectButton).props.onPress(); });
+    expect(connectWallet).toHaveBeenCalledWith();
     expect(signWalletMessage).toHaveBeenCalledWith(session, challenge.message);
     expect(calls).toHaveBeenCalledWith(base + '/v1/auth/verify', expect.objectContaining({
       body: JSON.stringify({ challenge: challenge.challenge, signature: 'detached-signature' }),
@@ -111,5 +114,24 @@ test('signs in, reads the catalog and chart, saves the stock and submits only th
     await ReactTestRenderer.act(async () => { app?.unmount(); });
     platform.restore();
     global.fetch = savedFetch;
+  }
+});
+
+test('keeps the catalog readable with no wallet button on an unsupported Android device', async () => {
+  jest.mocked(seekerAvailable).mockResolvedValue(false);
+  const platform = jest.replaceProperty(Platform, 'OS', 'android');
+  const savedFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ stocks: [], source: 'CoinGecko' }) });
+  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
+  try {
+    await ReactTestRenderer.act(async () => { app = ReactTestRenderer.create(<App />); });
+    const root = app!.root;
+    expect(root.findAllByType(SeekerConnectButton)).toHaveLength(0);
+    expect(root.findAllByType(Action).some(node => node.props.label === 'Connect wallet')).toBe(false);
+    expect(root.findAllByType(TextInput).some(node => node.props.accessibilityLabel === 'Search stocks')).toBe(true);
+  } finally {
+    await ReactTestRenderer.act(async () => { app?.unmount(); });
+    global.fetch = savedFetch;
+    platform.restore();
   }
 });

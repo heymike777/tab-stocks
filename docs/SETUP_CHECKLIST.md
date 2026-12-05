@@ -16,10 +16,10 @@
 
 ## По возможности
 
-- [ ] **Jupiter.** Создай бесплатный серверный ключ `JUPITER_API_KEY` для котировок и свопов. Прототип поддерживает запросы без ключа. [Jupiter Developer Platform](https://developers.jup.ag/)
+- [ ] **Jupiter.** Создай бесплатный серверный ключ и добавь его в Vercel Production как секрет `JUPITER_API_KEY`. После деплоя backend использует лимиты этого ключа. Сейчас доступен режим Jupiter без ключа. [Jupiter Developer Platform](https://developers.jup.ag/) · [Переменные Vercel](https://vercel.com/danger-valley/tabstocks-api/settings/environment-variables)
 - [ ] **Sunrise.** Запроси ключ `SUNRISE_API_KEY` у `api@sunrise.xyz` для каталога Backpack Securities. Основной каталог использует CoinGecko. [Инструкция Sunrise по доступу к API](https://x.com/sunrise/status/2123475949048021209)
 - [ ] **Pyth Hermes.** Подготовь `PYTH_API_KEY`, если хотим показывать сравнение с ценой базовой акции. Спреды между эмитентами и площадками рассчитываются по CoinGecko. [Pyth Hermes](https://docs.pyth.network/price-feeds/core/how-pyth-works/hermes)
-- [ ] **Seeker.** Если устройство доступно, запланируй проверку Seed Vault, Seeker Connect, SGT и push. До этого основной сценарий проверяется на Android-эмуляторе с Fake Wallet. [Правила трека](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data)
+- [ ] **Seeker.** Опубликуй Digital Asset Links для сертификата релизного APK и проверь Seeker Connect, подпись, своп и push на физическом устройстве. Эмулятор подходит для проверки режима просмотра. [Проверка идентификатора Android-приложения](https://solana-mobile.github.io/mobile-wallet-adapter/spec/spec.html#dapp-identity-verification)
 - [ ] **Solana dApp Store.** Для бонуса по готовности к публикации подготовь аккаунт издателя, выделенный кошелёк, URL сайта, Terms и Privacy Policy. [Подача в dApp Store](https://docs.solanamobile.com/dapp-store/intro)
 
 Храни ключи API в секретах Vercel, а пароли подписи в секретах CI или локальном защищённом хранилище. Для Production настроены независимые `SESSION_SECRET` и `CRON_SECRET`.

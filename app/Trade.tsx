@@ -33,13 +33,12 @@ function tokenAmount(amount: string, decimals: number) {
   return padded.slice(0, -decimals) + (fraction ? '.' + fraction : '');
 }
 
-export function Trade({ stock, session, token, pending, run, onSession }: {
+export function Trade({ stock, session, token, pending, run }: {
   stock: Stock;
   session: WalletSession;
   token: string;
   pending: boolean;
   run: (action: () => Promise<void>, label: string) => void;
-  onSession: (session: WalletSession) => void;
 }) {
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [amount, setAmount] = useState('');
@@ -90,8 +89,7 @@ export function Trade({ stock, session, token, pending, run, onSession }: {
       setQuote(undefined);
       throw new Error('This quote expired. Get a fresh quote.');
     }
-    const { session: updated, signedTransaction } = await signWalletTransaction(session, quote.transaction);
-    onSession(updated);
+    const signedTransaction = await signWalletTransaction(session, quote.transaction);
     setQuote(undefined);
     if (Date.now() >= quote.expires) throw new Error('The quote expired while signing. Get a fresh quote.');
     let result;
@@ -138,7 +136,7 @@ export function Trade({ stock, session, token, pending, run, onSession }: {
         disabled={pending}
         onPress={() => run(async () => {
           reset();
-          onSession(await signTestTransaction(session));
+          await signTestTransaction(session);
           setStatus('Test transaction signed. Funds were not moved.');
         }, 'Waiting for wallet…')}
       />

@@ -26,9 +26,11 @@ Crashlytics collects Android crashes and unhandled React Native errors in config
 
 ## Solana Mobile integration
 
-The [wallet adapter](app/wallet.ts) connects through Mobile Wallet Adapter on Android and shows Seeker Connect when the SDK detects a certified wallet. The app signs a short-lived server challenge for its API session. The [trade screen](app/Trade.tsx) gets a Jupiter quote and signs the returned transaction in the wallet. **Sign and submit swap** sends the signed transaction for Jupiter to submit to Solana mainnet.
+The [wallet adapter](app/wallet.ts) uses Seeker Connect on a Solana Mobile Seeker. The native **Connect with Seeker** button is available when the SDK detects the certified wallet. The app signs a short-lived server challenge for its API session. Market data is readable on other devices.
 
-To test on an Android emulator, install Fake Wallet from the [Solana Mobile Adapter release](https://github.com/solana-mobile/mobile-wallet-adapter/releases/tag/v2.1.1). Open TabStocks, tap **Connect wallet**, approve the connection and sign-in message, then open a stock and tap **Test wallet signature**. This option signs an expired memo-only transaction locally and never submits it.
+On a physical Seeker, set up Seeker Wallet, open TabStocks, tap **Connect with Seeker** and approve both the connection and the sign-in message. For Android wallet identity verification, publish a Digital Asset Links statement at `https://tabstocks.app/.well-known/assetlinks.json` for `app.tabstocks` with the SHA-256 fingerprint of the certificate that actually signs the distributed APK. [Mobile Wallet Adapter identity verification](https://solana-mobile.github.io/mobile-wallet-adapter/spec/spec.html#dapp-identity-verification)
+
+The [trade screen](app/Trade.tsx) gets a Jupiter Swap v2 quote from the backend. After reviewing the output and minimum received, tap **Sign and submit swap** to sign in Seeker Wallet and forward the signed transaction to Jupiter for submission on Solana mainnet. **Test wallet signature** attempts to sign an expired memo-only transaction for a no-broadcast check.
 
 ## Backend API
 
@@ -47,6 +49,8 @@ The Vercel project `danger-valley/tabstocks-api` serves [api.tabstocks.app](http
 | `POST /v1/swap/order` and `POST /v1/swap/execute` | Get a Jupiter order in base units, sign on-device and submit the signed transaction |
 
 From [`backend/`](backend/), run `npm ci`, `npm run typecheck` and `npm run dev`. Server variables are described in [`backend/.env.example`](backend/.env.example). Set `FIRESTORE_EMULATOR_HOST` to a running emulator for local wallet routes. Without a CoinGecko key, the API serves a fixed catalog of six Solana xStocks and gets live prices and candles from GeckoTerminal. A CoinGecko key enables the multi-issuer catalog. The Android client uses the public HTTPS API. API keys stay on the server.
+
+Set `JUPITER_API_KEY` as a sensitive Production variable in the [tabstocks-api Vercel settings](https://vercel.com/danger-valley/tabstocks-api/settings/environment-variables) and redeploy to use your Jupiter quota. The current backend also supports Jupiter's keyless access.
 
 ## Template provenance
 

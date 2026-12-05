@@ -19,7 +19,10 @@ export async function swapRequest(path: 'order' | 'execute', values: Record<stri
   const headers: Record<string, string> = {};
   const key = process.env.JUPITER_API_KEY;
   if (key) headers['x-api-key'] = key;
-  if (path === 'order') url.search = new URLSearchParams(values).toString();
+  if (path === 'order') {
+    // Keep quotes signable by the Seeker Wallet SDK's v0 transaction path.
+    url.search = new URLSearchParams({ ...values, maxSupportedTransactionVersion: '0' }).toString();
+  }
   else headers['content-type'] = 'application/json';
   const response = await fetch(url, {
     method: path === 'order' ? 'GET' : 'POST', headers,

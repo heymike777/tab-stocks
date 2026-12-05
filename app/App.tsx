@@ -13,6 +13,7 @@ import { connectWallet, disconnectWallet, seekerAvailable, signWalletMessage, ty
 
 const tabs = ['Markets', 'Watchlist', 'Alerts'] as const;
 type Tab = typeof tabs[number];
+type SeekerAvailability = 'checking' | 'available' | 'unavailable' | 'error';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('Markets');
@@ -24,7 +25,8 @@ export default function App() {
 
   const [session, setSession] = useState<WalletSession>();
   const [token, setToken] = useState<string>();
-  const [showSeeker, setShowSeeker] = useState(false);
+  const [seeker, setSeeker] = useState<SeekerAvailability>('checking');
+  const [seekerRetry, setSeekerRetry] = useState(0);
   const [pending, setPending] = useState('');
   const [actionError, setActionError] = useState('');
   const inFlight = useRef(false);
@@ -55,10 +57,26 @@ export default function App() {
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') refreshMarkets();
     });
-    let mounted = true;
-    seekerAvailable().then(available => { if (mounted) setShowSeeker(available); }).catch(() => undefined);
-    return () => { mounted = false; listener.remove(); };
+    return () => listener.remove();
   }, [refreshMarkets]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let revision = 0;
+    function checkSeeker() {
+      const request = ++revision;
+      seekerAvailable().then(available => {
+        if (request === revision) setSeeker(available ? 'available' : 'unavailable');
+      }).catch(() => {
+        if (request === revision) setSeeker('error');
+      });
+    }
+    checkSeeker();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') checkSeeker();
+    });
+    return () => { revision++; listener.remove(); };
+  }, [seekerRetry]);
 
   useEffect(() => {
     let active = true;
@@ -137,21 +155,20 @@ export default function App() {
 
   async function signIn(walletSession: WalletSession) {
     const challenge = await api.challenge(walletSession.address);
-    const signed = await signWalletMessage(walletSession, challenge.message);
-    setSession(signed.session);
-    const verified = await api.verify(challenge.challenge, signed.signature);
+    const signature = await signWalletMessage(walletSession, challenge.message);
+    const verified = await api.verify(challenge.challenge, signature);
     if (verified.wallet !== walletSession.address || !verified.token) throw new Error('The server could not verify this wallet.');
     setAccountError('');
     setToken(verified.token);
   }
 
-  function connect(kind: WalletSession['kind']) {
+  function connect() {
     run(async () => {
-      const connected = await connectWallet(kind);
+      const connected = await connectWallet();
       setSession(connected);
-      setPending('Approve the sign-in message in your wallet…');
+      setPending('Approve the sign-in message in Seeker Wallet…');
       await signIn(connected);
-    }, 'Connecting wallet…');
+    }, 'Connecting to Seeker Wallet…');
   }
 
   async function disconnect() {
@@ -175,7 +192,7 @@ export default function App() {
       setAlerts(undefined);
       setAccountError('');
       setSession(undefined);
-      await disconnectWallet(session);
+      await disconnectWallet();
     } finally {
       disconnecting.current = false;
     }
@@ -232,16 +249,30 @@ export default function App() {
             <Text accessibilityRole="header" style={ui.title}>TabStocks</Text>
             {session && <Action label="Disconnect" disabled={busy} onPress={() => run(disconnect, 'Disconnecting…')} />}
           </View>
-          {Platform.OS === 'android' && !session && (
-            showSeeker ? (
-              <View style={ui.row}>
-                <SeekerConnectButton theme="dark" style={styles.seeker} enabled={!busy} onPress={() => connect('seeker')} />
-                <Action label="Connect wallet" disabled={busy} onPress={() => connect('mwa')} />
-              </View>
-            ) : <Action label="Connect wallet" primary disabled={busy} onPress={() => connect('mwa')} />
+          {!session && (Platform.OS !== 'android' || seeker === 'unavailable') && (
+            <Message>To connect a wallet, open TabStocks on a Solana Mobile Seeker with its wallet set up.</Message>
+          )}
+          {!session && Platform.OS === 'android' && seeker === 'checking' && <Message>Checking Seeker Connect…</Message>}
+          {!session && Platform.OS === 'android' && seeker === 'error' && (
+            <View style={ui.section}>
+              <Message error>Could not check Seeker Wallet.</Message>
+              <Action label="Retry Seeker Connect" onPress={() => {
+                setSeeker('checking');
+                setSeekerRetry(value => value + 1);
+              }} />
+            </View>
+          )}
+          {!session && Platform.OS === 'android' && seeker === 'available' && (
+            <SeekerConnectButton theme="dark" style={styles.seeker} enabled={!busy} onPress={connect} />
           )}
           {session && !token && (
-            <Action label="Sign in with wallet" primary disabled={busy} onPress={() => run(() => signIn(session), 'Waiting for wallet signature…')} />
+            <SeekerConnectButton
+              variant="sign-in"
+              theme="dark"
+              style={styles.seeker}
+              enabled={!busy && seeker === 'available'}
+              onPress={() => run(() => signIn(session), 'Waiting for Seeker Wallet signature…')}
+            />
           )}
           {session && token && <Text style={ui.detail}>Wallet {session.address.slice(0, 6)}…{session.address.slice(-4)}</Text>}
           {marketError ? (
@@ -281,7 +312,7 @@ export default function App() {
                         onPress={() => save(selectedStock.mint)}
                       />
                       {alerts && <AlertForm mint={selectedStock.mint} pending={busy} onCreate={createAlert} />}
-                      <Trade stock={selectedStock} session={session} token={token} pending={busy} run={run} onSession={setSession} />
+                      <Trade stock={selectedStock} session={session} token={token} pending={busy} run={run} />
                     </>
                   ) : <Message>Connect and sign in to save this stock, set an alert, or swap.</Message>}
                 </View>
@@ -308,6 +339,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   asset: { gap: 12 },
-  seeker: { height: 48, flex: 1 },
+  seeker: { height: 56 },
   status: { paddingHorizontal: 20, paddingVertical: 8, backgroundColor: colors.panel },
 });
