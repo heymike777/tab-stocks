@@ -81,3 +81,5 @@ yarn-error.log
 *service-account*.json
 google-services.json
 *.sqlite*
+.vercel/
+firebase-debug.log

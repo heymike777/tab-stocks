@@ -9,4 +9,6 @@
 - Android Debug and unsigned arm64 Release builds passed. The dedicated TabStocks API 35 emulator has Google Play services.
 - Verified FCM on the emulator with live messages in the foreground, in the Android tray, and after tapping a notification with the app process stopped.
 - Verified a deliberately triggered Android fatal crash in the Firebase Crashlytics report. The release build uploaded the R8 mapping file. Debug crash collection is off by default.
+- Deployed the TabStocks API on Vercel Pro, connected `api.tabstocks.app` through Cloudflare and provisioned Firestore Standard in Frankfurt. The Vercel production workload authenticates to Firebase over OIDC.
+- Added CoinGecko and GeckoTerminal REST market data, CDN and runtime caching, wallet sessions, watchlists, price alert scheduling and Jupiter Swap v2 order and execution endpoints.
 - First device acceptance test is to install the Android build with Fake Wallet and approve all three actions at zero balance. CoinGecko integration follows the wallet check required by the track.

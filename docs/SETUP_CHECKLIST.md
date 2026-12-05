@@ -2,11 +2,11 @@
 
 ## Сегодня
 
-- [ ] **CoinGecko Analyst.** Подай заявку от своего имени до **13 декабря 2026 года, 00:59 по Варшаве**. Для заявки понадобятся email, имя, ссылка на профиль Superteam Earn и страна проживания. Когда придёт ключ, сохрани его как серверный секрет `CG_API_KEY`. Доступ для участников действует до 31 декабря и включает REST и WebSocket. [Форма заявки](https://tally.so/r/4arjxO) · [Правила трека](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data)
+- [ ] **CoinGecko Analyst.** Подай заявку от своего имени до **13 декабря 2026 года, 00:59 по Варшаве**. Для заявки понадобятся email, имя, ссылка на профиль Superteam Earn и страна проживания. Когда придёт ключ, сохрани его как `COINGECKO_API_KEY` в Production Vercel и установи `COINGECKO_PLAN=analyst`. Доступ для участников действует до 31 декабря и включает REST и WebSocket. Серверный API использует REST. [Форма заявки](https://tally.so/r/4arjxO) · [Правила трека](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data)
 - [x] **Firebase на Android.** Проект `tabstocks` создан, приложение `app.tabstocks` зарегистрировано. Локальный клиентский файл находится в `app/android/app/google-services.json`. FCM и Crashlytics подключены к сборке. [Проект Firebase](https://console.firebase.google.com/project/tabstocks/settings/general)
-- [ ] **Серверная отправка push.** Учётная запись `tabstocks-fcm-sender@tabstocks.iam.gserviceaccount.com` создана с ролью Firebase Cloud Messaging API Admin. При развёртывании backend привяжи её к серверу через Application Default Credentials. Правила оповещений и регистрации устройств будут храниться в SQLite. [Настройка Admin SDK](https://firebase.google.com/docs/admin/setup)
-- [ ] **GitHub.** Укажи аккаунт или организацию для публичного репозитория `tab-stocks`. Если создаёшь его вручную, оставь пустым, чтобы загрузить существующий первый коммит. Доступ на запись нужен для кода, GitHub Release и APK. [Создание репозитория](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository)
-- [ ] **Backend.** Подготовь доступ к существующему VPS либо проект на Railway или Fly.io. Нужны один постоянно работающий сервис, публичный HTTPS/WSS-адрес и постоянный том `/data` для SQLite. Домен провайдера подходит. Проследи, чтобы сервис оставался доступен по 31 декабря включительно. [Тома Railway](https://docs.railway.com/volumes) · [Публичный адрес Railway](https://docs.railway.com/networking/public-networking)
+- [x] **Доступ backend к Firebase.** Production Vercel получает право читать и обновлять Firestore и отправлять FCM через Workload Identity Federation. Регистрации устройств и оповещения хранятся в Firestore. Сквозная проверка оповещения потребует регистрации устройства через API. [Настройка OIDC](https://vercel.com/docs/oidc/gcp)
+- [x] **GitHub.** Для разработки используется приватный репозиторий [heymike777/tab-stocks](https://github.com/heymike777/tab-stocks). Видимость для подачи решается отдельно.
+- [x] **Backend.** Vercel Pro, проект [tabstocks-api](https://vercel.com/danger-valley/tabstocks-api). Поддомен `api.tabstocks.app` подключён через Cloudflare. Firestore Standard размещён во Франкфурте.
 
 ## До выпуска APK
 
@@ -22,4 +22,4 @@
 - [ ] **Seeker.** Если устройство доступно, запланируй проверку Seed Vault, Seeker Connect, SGT и push. До этого основной сценарий проверяется на Android-эмуляторе с Fake Wallet. [Правила трека](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data)
 - [ ] **Solana dApp Store.** Для бонуса по готовности к публикации подготовь аккаунт издателя, выделенный кошелёк, URL сайта, Terms и Privacy Policy. [Подача в dApp Store](https://docs.solanamobile.com/dapp-store/intro)
 
-Для подключения достаточно передать название проекта Firebase, URL GitHub, публичный адрес хостинга и путь к локальному клиентскому файлу. Ключи API, JSON серверной учётной записи и пароли подписи храни в секретах хостинга или CI. `JWT_SECRET` и `ADMIN_TOKEN` можно сгенерировать непосредственно при настройке backend.
+Храни ключи API в секретах Vercel, а пароли подписи в секретах CI или локальном защищённом хранилище. Для Production настроены независимые `SESSION_SECRET` и `CRON_SECRET`.
