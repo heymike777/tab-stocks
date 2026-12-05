@@ -398,9 +398,9 @@ a { color: inherit; }
 .privacy-details { margin: 0; padding-inline-start: 1.25rem; color: var(--color-muted); line-height: 1.7; }
 .privacy-details li + li { margin-top: .75rem; }
 .privacy-details strong { color: var(--color-ink); }
-.privacy-note { margin-top: 1rem; }
-.privacy-link { color: var(--color-accent); text-underline-offset: .25em; overflow-wrap: anywhere; }
-.privacy-link:hover { color: var(--color-accent-hover); }
+.policy-note { margin-top: 1rem; }
+.policy-link { color: var(--color-accent); text-underline-offset: .25em; overflow-wrap: anywhere; }
+.policy-link:hover { color: var(--color-accent-hover); }
 .source-list ul { margin: 0; padding-inline-start: 1.125rem; }
 .source-list li { padding-block: .25rem; }
 .source-list a { color: var(--color-accent); text-underline-offset: .25em; }
