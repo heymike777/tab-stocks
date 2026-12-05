@@ -22,7 +22,7 @@ import {
 import { Platform } from 'react-native';
 
 const chain = 'solana:mainnet';
-const identity = { name: 'TabStocks', uri: 'https://tabstocks.example.com' };
+const identity = { name: 'TabStocks', uri: 'https://tabstocks.app' };
 
 type MwaSession = {
   kind: 'mwa';

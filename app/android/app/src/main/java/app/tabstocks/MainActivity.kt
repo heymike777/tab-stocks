@@ -1,4 +1,4 @@
-package `fun`.tabstocks.app
+package app.tabstocks
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

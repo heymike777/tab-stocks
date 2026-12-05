@@ -1,4 +1,4 @@
-package `fun`.tabstocks.app
+package app.tabstocks
 
 import android.app.Application
 import com.facebook.react.PackageList
