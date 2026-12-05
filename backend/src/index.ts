@@ -2,7 +2,7 @@ import express from 'express';
 import { FieldValue } from '@google-cloud/firestore';
 import { z } from 'zod';
 import { analyst, database, HttpError, sendPush } from './services.js';
-import { candles, intervals, markets, stock } from './market.js';
+import { candles, intervals, markets, stock, stockDecimals } from './market.js';
 import { challenge, hash, issueToken, readToken, session, verifyChallenge, walletAddress } from './wallet.js';
 import { messageHash, orderSchema, swapRequest } from './swaps.js';
 import { timingSafeEqual } from 'node:crypto';
@@ -18,6 +18,13 @@ app.get('/v1/stocks', async (_req, res) => {
   const result = await markets();
   if (!result.stale) res.set('Vercel-CDN-Cache-Control', 'public, s-maxage=' + (analyst ? 20 : 120));
   res.json(result);
+});
+
+app.get('/v1/stocks/:mint', async (req, res) => {
+  const mint = walletAddress.parse(req.params.mint);
+  const decimals = await stockDecimals(mint);
+  res.set('Vercel-CDN-Cache-Control', 'public, s-maxage=86400');
+  res.json({ mint, decimals });
 });
 
 app.get('/v1/stocks/:mint/chart', async (req, res) => {
@@ -48,9 +55,10 @@ app.put('/v1/watchlist', async (req, res) => {
   res.json({ mints });
 });
 
+const deviceToken = z.string().min(20).max(512).regex(/^[A-Za-z0-9_:=-]+$/);
 app.put('/v1/devices', async (req, res) => {
   const wallet = await session(req.get('Authorization'));
-  const token = z.string().min(20).max(512).regex(/^[A-Za-z0-9_:=-]+$/).parse(req.body?.token);
+  const token = deviceToken.parse(req.body?.token);
   const devices = database().collection('devices');
   const ref = devices.doc(hash(token));
   await database().runTransaction(async tx => {
@@ -59,6 +67,15 @@ app.put('/v1/devices', async (req, res) => {
       throw new HttpError(409, 'Device limit reached');
     }
     tx.set(ref, { token, wallet, updatedAt: Date.now() });
+  });
+  res.sendStatus(204);
+});
+
+app.delete('/v1/devices', async (req, res) => {
+  const wallet = await session(req.get('Authorization'));
+  const ref = database().doc('devices/' + hash(deviceToken.parse(req.body?.token)));
+  await database().runTransaction(async tx => {
+    if ((await tx.get(ref)).get('wallet') === wallet) tx.delete(ref);
   });
   res.sendStatus(204);
 });
@@ -160,8 +177,9 @@ app.post('/v1/swap/order', async (req, res) => {
   const result = await swapRequest('order', { ...body, taker: wallet });
   if (!result.transaction) { res.json(result); return; }
   if (!result.requestId) throw new HttpError(502, 'Jupiter returned an incomplete order');
+  const lastValidBlockHeight = typeof result.lastValidBlockHeight === 'string' ? result.lastValidBlockHeight : undefined;
   const orderToken = await issueToken('swap', wallet, { requestId: result.requestId,
-    messageHash: messageHash(result.transaction) }, '2m');
+    messageHash: messageHash(result.transaction), lastValidBlockHeight }, '2m');
   res.json({ ...result, orderToken });
 });
 app.post('/v1/swap/execute', async (req, res) => {
@@ -172,7 +190,10 @@ app.post('/v1/swap/execute', async (req, res) => {
   const order = await readToken('swap', orderToken);
   if (order.sub !== wallet || typeof order.requestId !== 'string' ||
     order.messageHash !== messageHash(signedTransaction)) throw new HttpError(400, 'Signed transaction does not match the order');
-  res.json(await swapRequest('execute', { signedTransaction, requestId: order.requestId }));
+  const values = { signedTransaction, requestId: order.requestId,
+    ...(typeof order.lastValidBlockHeight === 'string' && { lastValidBlockHeight: order.lastValidBlockHeight }),
+  };
+  res.json(await swapRequest('execute', values));
 });
 
 app.use((_req, res) => res.status(404).json({ error: 'Route not found' }));

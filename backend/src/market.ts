@@ -62,6 +62,21 @@ export async function stock(address: string) {
   return match;
 }
 
+const tokenMetadata = z.object({ data: z.object({ attributes: z.object({
+  address: mint, decimals: z.number().int().min(0).max(255),
+}) }) });
+
+export async function stockDecimals(address: string) {
+  await stock(address);
+  const { value } = await cached('decimals:' + address, 86400, 604800, async () => {
+    await reserveMarketCalls(1);
+    const { data } = tokenMetadata.parse(await coingecko('/networks/solana/tokens/' + address, {}, true));
+    if (data.attributes.address !== address) throw new HttpError(502, 'Token metadata does not match');
+    return data.attributes.decimals;
+  });
+  return value;
+}
+
 const marketRow = z.object({
   id: z.string(), image: z.string().nullable().optional(), current_price: z.number().nullable(),
   total_volume: z.number().nullable().optional(), price_change_percentage_24h: z.number().nullable().optional(),

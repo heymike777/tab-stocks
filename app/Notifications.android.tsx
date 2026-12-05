@@ -21,15 +21,16 @@ import {
   type RemoteMessage,
 } from '@react-native-firebase/messaging';
 import { isAndroidFirebaseConfigured } from './firebaseRuntime.android';
+import type { NotificationsProps } from './Notifications';
 
 const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
-type Alert = { title: string; body?: string };
+type Alert = { title: string; body?: string; mint?: string };
 
-export function Notifications() {
-  return isAndroidFirebaseConfigured() ? <AndroidNotifications /> : null;
+export function Notifications(props: NotificationsProps) {
+  return isAndroidFirebaseConfigured() ? <AndroidNotifications {...props} /> : null;
 }
 
-function AndroidNotifications() {
+function AndroidNotifications({ visible, onToken, onOpenAsset }: NotificationsProps) {
   const messaging = getMessaging();
   const [registrationToken, setRegistrationToken] = useState<string>();
   const [alert, setAlert] = useState<Alert>();
@@ -44,7 +45,15 @@ function AndroidNotifications() {
     function displayNotification(message: RemoteMessage | null) {
       if (!active || !message?.notification) return;
       const { title, body } = message.notification;
-      setAlert({ title: title || 'TabStocks alert', body });
+      const mint = message.data?.assetMint;
+      setAlert({ title: title || 'TabStocks alert', body, mint: typeof mint === 'string' ? mint : undefined });
+    }
+
+    function openNotification(message: RemoteMessage | null) {
+      if (!active || !message) return;
+      const mint = message.data?.assetMint;
+      if (typeof mint === 'string') onOpenAsset(mint);
+      else displayNotification(message);
     }
 
     async function refreshRegistration() {
@@ -68,7 +77,7 @@ function AndroidNotifications() {
     const unsubscribeMessages = onMessage(messaging, displayNotification);
     const unsubscribeOpens = onNotificationOpenedApp(
       messaging,
-      displayNotification,
+      openNotification,
     );
     const unsubscribeTokens = onTokenRefresh(messaging, () => {
       refreshRegistration();
@@ -79,7 +88,7 @@ function AndroidNotifications() {
 
     refreshRegistration();
     getInitialNotification(messaging)
-      .then(displayNotification)
+      .then(openNotification)
       .catch(() => undefined);
 
     return () => {
@@ -89,7 +98,11 @@ function AndroidNotifications() {
       unsubscribeTokens();
       appState.remove();
     };
-  }, [messaging]);
+  }, [messaging, onOpenAsset]);
+
+  useEffect(() => {
+    onToken(registrationToken);
+  }, [registrationToken, onToken]);
 
   async function enableNotifications() {
     if (pending) return;
@@ -119,6 +132,22 @@ function AndroidNotifications() {
     }
   }
 
+  const alertNotice = alert && (
+    <View accessibilityLiveRegion="polite" style={styles.alert}>
+      <Text style={styles.heading}>{alert.title}</Text>
+      {alert.body && <Text style={styles.body}>{alert.body}</Text>}
+      {alert.mint && (
+        <Pressable accessibilityRole="button" style={styles.testButton} onPress={() => {
+          onOpenAsset(alert.mint!);
+          setAlert(undefined);
+        }}>
+          <Text style={styles.buttonText}>Open stock</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+
+  if (!visible) return alertNotice || null;
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={styles.heading}>
@@ -150,18 +179,13 @@ function AndroidNotifications() {
           {error}
         </Text>
       )}
-      {alert && (
-        <View accessibilityLiveRegion="polite" style={styles.alert}>
-          <Text style={styles.heading}>{alert.title}</Text>
-          {alert.body && <Text style={styles.body}>{alert.body}</Text>}
-        </View>
-      )}
+      {alertNotice}
       {__DEV__ && registrationToken && (
         <View>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: showTestToken }}
-            onPress={() => setShowTestToken(visible => !visible)}
+          onPress={() => setShowTestToken(showing => !showing)}
             style={styles.testButton}
           >
             <Text style={styles.buttonText}>

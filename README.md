@@ -1,10 +1,6 @@
 # TabStocks
 
-TabStocks is an Android terminal for tokenized stocks and ETFs on Solana, in development for the Long Tail Seeker track. The first milestone exercises wallet connection, message signing and transaction signing with a zero-balance test wallet.
-
-## Landing page
-
-The static landing page is in [`landing/`](landing/). From the repository root, run `python3 -m http.server 4180 --bind 127.0.0.1 --directory landing` and open `http://127.0.0.1:4180`. The page uses local assets and has no build step.
+TabStocks is an Android terminal for tokenized stocks and ETFs on Solana, in development for the Long Tail Seeker track. Browse markets and candlesticks, sign in with a Solana wallet, save stocks, set price alerts and get Jupiter swap quotes.
 
 ## Setup
 
@@ -22,7 +18,7 @@ For CI checks, run `npm run typecheck`, `npm run lint` and `npm test -- --runInB
 
 The [Firebase Android app](https://console.firebase.google.com/project/tabstocks/settings/general) is registered as `app.tabstocks`. Put its client config at `app/android/app/google-services.json`. The file is ignored by Git. Android builds with that config enable FCM and Crashlytics. A checkout without it can still build for wallet testing.
 
-Open **Notifications → Enable notifications** on an Android device or emulator with Google Play services. After permission is granted, the app registers with FCM and handles refreshed tokens. Notification messages appear in the app while it is open and in the **Price alerts** channel while it is in the background. Tapping the notification opens its title and message in the app. In a debug build, tap **Show test FCM token** to use the Firebase Console's **Send test message** flow.
+Sign in with a wallet and open **Alerts → Enable notifications** on an Android device or emulator with Google Play services. The app associates its FCM registration with your wallet and syncs refreshed tokens. Create a price alert from a stock screen. Alerts appear in the app in the foreground and in the **Price alerts** Android channel in the background. Tapping a price notification opens the stock. In a debug build, **Show test FCM token** supports Firebase Console test messages.
 
 The API stores device registrations, watchlists and price alerts in Firestore Standard in Frankfurt. Vercel runs the alert check once per minute and can send Android notifications on `alerts_high`. The production deployment impersonates the dedicated sender through Vercel OIDC and Google Workload Identity Federation. Firestore rules deny direct client access. Crashlytics receives the app's crash reports separately.
 
@@ -30,9 +26,9 @@ Crashlytics collects Android crashes and unhandled React Native errors in config
 
 ## Solana Mobile integration
 
-The [wallet adapter](app/wallet.ts) connects through Mobile Wallet Adapter on Android and shows the Seeker Connect button when the SDK detects a certified wallet. The [wallet test screen](app/App.tsx) asks the wallet to sign a message or an expired memo-only test transaction. The application has no transaction submission path in this milestone.
+The [wallet adapter](app/wallet.ts) connects through Mobile Wallet Adapter on Android and shows Seeker Connect when the SDK detects a certified wallet. The app signs a short-lived server challenge for its API session. The [trade screen](app/Trade.tsx) gets a Jupiter quote and signs the returned transaction in the wallet. **Sign and submit swap** sends the signed transaction for Jupiter to submit to Solana mainnet.
 
-To test on an Android emulator, install the Fake Wallet from the [Solana Mobile Adapter release](https://github.com/solana-mobile/mobile-wallet-adapter/releases/tag/v2.1.1). Open TabStocks, tap **Connect wallet**, approve the request, then approve **Sign test message** and **Sign simulated transaction**. The memo transaction is intended for this signing check and never enters a broadcast flow.
+To test on an Android emulator, install Fake Wallet from the [Solana Mobile Adapter release](https://github.com/solana-mobile/mobile-wallet-adapter/releases/tag/v2.1.1). Open TabStocks, tap **Connect wallet**, approve the connection and sign-in message, then open a stock and tap **Test wallet signature**. This option signs an expired memo-only transaction locally and never submits it.
 
 ## Backend API
 
@@ -42,14 +38,15 @@ The Vercel project `danger-valley/tabstocks-api` serves [api.tabstocks.app](http
 | --- | --- |
 | `GET /healthz` | API availability |
 | `GET /v1/stocks` | Solana stock and ETF listings with USD prices from CoinGecko or GeckoTerminal |
+| `GET /v1/stocks/:mint` | Token precision for converting Jupiter amounts to and from base units |
 | `GET /v1/stocks/:mint/chart?interval=1h` | OHLCV candles as timestamp, open, high, low, close and volume |
 | `POST /v1/auth/challenge` and `POST /v1/auth/verify` | Obtain a session by signing a challenge with the wallet |
 | `GET`, `PUT /v1/watchlist` | Read or replace the wallet's saved mints |
-| `PUT /v1/devices` | Register an Android FCM token for the wallet |
+| `PUT`, `DELETE /v1/devices` | Register or unlink an Android FCM token for the wallet |
 | `GET`, `POST /v1/alerts` and `DELETE /v1/alerts/:id` | Manage one-time price alerts |
 | `POST /v1/swap/order` and `POST /v1/swap/execute` | Get a Jupiter order in base units, sign on-device and submit the signed transaction |
 
-From [`backend/`](backend/), run `npm ci`, `npm run typecheck` and `npm run dev`. Optional server variables are described in [`backend/.env.example`](backend/.env.example). Set `FIRESTORE_EMULATOR_HOST` to a running emulator for local wallet routes. Without a CoinGecko key, the API serves a fixed catalog of six Solana xStocks and gets live prices and candles from GeckoTerminal. A CoinGecko key enables the multi-issuer catalog. The Android app's wallet test screen is still separate from the backend API.
+From [`backend/`](backend/), run `npm ci`, `npm run typecheck` and `npm run dev`. Server variables are described in [`backend/.env.example`](backend/.env.example). Set `FIRESTORE_EMULATOR_HOST` to a running emulator for local wallet routes. Without a CoinGecko key, the API serves a fixed catalog of six Solana xStocks and gets live prices and candles from GeckoTerminal. A CoinGecko key enables the multi-issuer catalog. The Android client uses the public HTTPS API. API keys stay on the server.
 
 ## Template provenance
 

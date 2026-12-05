@@ -96,22 +96,17 @@ async function authorizeSession(
   return { ...session, authToken: auth.auth_token };
 }
 
-export async function signTestMessage(
+export async function signWalletMessage(
   session: WalletSession,
-): Promise<WalletSession> {
-  const message = new TextEncoder().encode(
-    `TabStocks wallet check\nWallet: ${
-      session.address
-    }\nIssued: ${new Date().toISOString()}\nThis only tests message signing.`,
-  );
+  text: string,
+): Promise<{ session: WalletSession; signature: string }> {
+  const message = new TextEncoder().encode(text);
   if (session.kind === 'seeker') {
     const [signed] = await SeekerConnect.signMessages(
       [session.address],
       [message],
     );
-    if (!signed?.length)
-      throw new Error('The wallet returned no signed message.');
-    return session;
+    return { session, signature: messageSignature(signed, message) };
   }
 
   return transact(async wallet => {
@@ -122,9 +117,25 @@ export async function signTestMessage(
       addresses: [session.accountBase64],
       payloads: [getBase64Decoder().decode(message)],
     });
-    if (!signed) throw new Error('The wallet returned no signed message.');
-    return next;
+    return {
+      session: next,
+      signature: messageSignature(
+        signed ? getBase64Encoder().encode(signed) : undefined,
+        message,
+      ),
+    };
   });
+}
+
+function messageSignature(signed: ArrayLike<number> | undefined, message: Uint8Array) {
+  if (!signed) throw new Error('The wallet returned no signed message.');
+  const bytes = Uint8Array.from(signed);
+  if (bytes.length === 64) return getBase64Decoder().decode(bytes);
+  // MWA appends one Ed25519 signature to the original message.
+  if (bytes.length === message.length + 64 && message.every((byte, i) => byte === bytes[i])) {
+    return getBase64Decoder().decode(bytes.subarray(message.length));
+  }
+  throw new Error('The wallet returned an invalid message signature.');
 }
 
 export async function signTestTransaction(
@@ -152,14 +163,21 @@ export async function signTestTransaction(
       expired,
     ),
   );
-  const payload = getTransactionEncoder().encode(transaction);
+  const payload = getBase64Decoder().decode(getTransactionEncoder().encode(transaction));
+  return (await signWalletTransaction(session, payload)).session;
+}
+
+export async function signWalletTransaction(
+  session: WalletSession,
+  encoded: string,
+): Promise<{ session: WalletSession; signedTransaction: string }> {
+  const payload = Uint8Array.from(getBase64Encoder().encode(encoded));
+  const transaction = getTransactionDecoder().decode(payload);
 
   if (session.kind === 'seeker') {
-    const [signed] = await SeekerConnect.signTransactions([
-      new Uint8Array(payload),
-    ]);
+    const [signed] = await SeekerConnect.signTransactions([payload]);
     assertSignedTransaction(signed, session.address, transaction.messageBytes);
-    return session;
+    return { session, signedTransaction: getBase64Decoder().decode(signed) };
   }
 
   return transact(async wallet => {
@@ -167,14 +185,11 @@ export async function signTestTransaction(
     const {
       signed_payloads: [signed],
     } = await wallet.signTransactions({
-      payloads: [getBase64Decoder().decode(payload)],
+      payloads: [encoded],
     });
-    assertSignedTransaction(
-      signed ? new Uint8Array(getBase64Encoder().encode(signed)) : undefined,
-      session.address,
-      transaction.messageBytes,
-    );
-    return next;
+    if (!signed) throw new Error('The wallet returned no signed transaction.');
+    assertSignedTransaction(new Uint8Array(getBase64Encoder().encode(signed)), session.address, transaction.messageBytes);
+    return { session: next, signedTransaction: signed };
   });
 }
 
