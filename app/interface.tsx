@@ -2,18 +2,18 @@ import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text } from 'react-native';
 
 export const colors = {
-  screen: '#101418',
-  panel: '#191f24',
-  border: '#364148',
+  screen: '#0d1318',
+  panel: '#171f27',
+  border: '#2c3b44',
   text: '#f5f7fa',
-  muted: '#b8c2ca',
-  green: '#62e0ab',
-  red: '#ffacac',
+  muted: '#a1afb9',
+  green: '#7de7bc',
+  red: '#ff919a',
 };
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.screen },
-  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 36, gap: 16 },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20 },
   title: { color: colors.text, fontSize: 32, fontWeight: '700' },
   heading: { color: colors.text, fontSize: 20, fontWeight: '700' },
   label: { color: colors.text, fontSize: 15, fontWeight: '600' },

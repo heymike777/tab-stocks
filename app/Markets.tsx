@@ -1,56 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { api, intervals, type Candle, type Chart, type Interval, type MarketSnapshot, type Stock } from './api';
 import { Action, Attribution, colors, errorMessage, Message, ui, usd } from './interface';
-
-export function StockList({ snapshot, saved, onOpen, searchEnabled }: {
-  snapshot: MarketSnapshot;
-  saved?: string[];
-  onOpen: (mint: string) => void;
-  searchEnabled?: boolean;
-}) {
-  const [query, setQuery] = useState('');
-  const term = query.trim().toLowerCase();
-  const stocks = snapshot.stocks.filter(stock =>
-    (!saved || saved.includes(stock.mint)) &&
-    (!term || [stock.ticker, stock.name, stock.issuer].some(text => text?.toLowerCase().includes(term))),
-  );
-  return (
-    <View style={ui.section}>
-      {searchEnabled && (
-        <TextInput
-          accessibilityLabel="Search stocks"
-          placeholder="Search stocks"
-          placeholderTextColor={colors.muted}
-          value={query}
-          onChangeText={setQuery}
-          autoCorrect={false}
-          style={ui.input}
-        />
-      )}
-      {!stocks.length && <Message>{term ? 'No matching stocks.' : 'No stocks in your watchlist.'}</Message>}
-      {stocks.map(stock => (
-        <Pressable
-          key={stock.mint}
-          accessibilityRole="button"
-          accessibilityLabel={stock.ticker + ', ' + stock.name}
-          style={[ui.between, styles.stock]}
-          onPress={() => onOpen(stock.mint)}
-        >
-          <View style={ui.fill}>
-            <Text style={ui.label}>{stock.ticker}</Text>
-            <Text numberOfLines={1} style={ui.detail}>{stock.name}</Text>
-          </View>
-          <View style={styles.right}>
-            <Text style={ui.label}>{stock.priceUsd === null ? '—' : usd.format(stock.priceUsd)}</Text>
-            <Change value={stock.change24h} />
-          </View>
-        </Pressable>
-      ))}
-      <Attribution source={snapshot.source} />
-    </View>
-  );
-}
 
 function Change({ value }: { value: number | null }) {
   if (value === null) return <Text style={ui.detail}>—</Text>;
@@ -166,8 +117,6 @@ function Candlesticks({ candles }: { candles: Candle[] }) {
 }
 
 const styles = StyleSheet.create({
-  stock: { borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 11 },
-  right: { alignItems: 'flex-end' },
   chart: { height: chartHeight, borderBottomWidth: 1, borderBottomColor: colors.border },
   candle: { position: 'absolute' },
   wick: { width: 1 },

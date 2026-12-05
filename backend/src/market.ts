@@ -90,6 +90,7 @@ const marketRow = z.object({
   id: z.string(), image: z.string().nullable().optional(), current_price: z.number().nullable(),
   total_volume: z.number().nullable().optional(), price_change_percentage_24h: z.number().nullable().optional(),
   last_updated: z.string().nullable().optional(),
+  sparkline_in_7d: z.object({ price: z.array(z.number().nullable()).transform(sampleTrend) }).nullish(),
 });
 const priceMap = z.record(z.string(), z.union([z.string(), z.number()]).nullable());
 const tokenPrices = z.object({ data: z.object({ attributes: z.object({
@@ -101,12 +102,21 @@ function finite(value: string | number | null | undefined) {
   return value == null || !Number.isFinite(Number(value)) ? null : Number(value);
 }
 
+function sampleTrend(values: (number | null)[]) {
+  const prices = values.filter((value): value is number => value !== null);
+  const maxPoints = 32;
+  if (prices.length <= maxPoints) return prices;
+  return Array.from({ length: maxPoints }, (_, i) =>
+    prices[Math.round(i * (prices.length - 1) / (maxPoints - 1))],
+  );
+}
+
 export async function markets() {
   const { value: tokens, stale: catalogStale } = await catalog();
-  const prices = await cached(cachePrefix + (marketKey ? 'prices:coins' : 'prices:onchain'), analyst ? 25 : 600, 1800, async () => {
+  const prices = await cached(cachePrefix + (marketKey ? 'prices:with-trends' : 'prices:onchain'), analyst ? 25 : 600, 1800, async () => {
     await reserveMarketCalls(1);
     if (marketKey) return z.array(marketRow).parse(await coingecko('/coins/markets', {
-      vs_currency: 'usd', ids: [...new Set(tokens.map(item => item.coinId))].join(','),
+      vs_currency: 'usd', ids: [...new Set(tokens.map(item => item.coinId))].join(','), sparkline: 'true',
     }));
     const addresses = tokens.map(item => item.mint).join(',');
     const data = tokenPrices.parse(await coingecko('/simple/networks/solana/token_price/' + addresses,
@@ -118,6 +128,7 @@ export async function markets() {
         total_volume: finite(data.h24_volume_usd?.[item.mint]),
         price_change_percentage_24h: finite(data.h24_price_change_percentage?.[item.mint]),
         last_updated: lastTrade && lastTrade > 0 ? new Date(lastTrade * 1000).toISOString() : null,
+        sparkline_in_7d: null,
       };
     });
   });
@@ -129,7 +140,7 @@ export async function markets() {
       const price = byId.get(item.coinId);
       return { ...item, image: price?.image ?? item.image, priceUsd: price?.current_price ?? null,
         change24h: price?.price_change_percentage_24h ?? null, volume24hUsd: price?.total_volume ?? null,
-        priceUpdatedAt: price?.last_updated ?? null };
+        priceUpdatedAt: price?.last_updated ?? null, trend7d: price?.sparkline_in_7d?.price ?? null };
     }),
   };
 }

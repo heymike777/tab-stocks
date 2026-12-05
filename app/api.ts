@@ -57,9 +57,11 @@ export type Stock = {
   name: string;
   issuer: string | null;
   assetType: string;
+  image?: string | null;
   priceUsd: number | null;
   change24h: number | null;
   volume24hUsd: number | null;
+  trend7d?: number[] | null;
 };
 
 export type MarketSnapshot = {
