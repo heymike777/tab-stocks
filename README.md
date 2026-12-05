@@ -2,6 +2,10 @@
 
 TabStocks is an Android terminal for tokenized stocks and ETFs on Solana, in development for the Long Tail Seeker track. Browse markets and candlesticks, sign in with a Solana wallet, save stocks, set price alerts and get Jupiter swap quotes.
 
+## Website
+
+Run `node landing/build.mjs` to generate the static website, then preview it with `python3 -m http.server 4180 --bind 127.0.0.1 --directory landing/dist`. Edit the homepage in [home.html](landing/home.html) and the resource pages in [guides.mjs](landing/guides.mjs). Vercel builds `landing/` automatically from `main`.
+
 ## Setup
 
 Use Node.js 22.11 or newer, JDK 17 and the Android SDK. Start an Android emulator or connect an Android device with USB debugging enabled. From the repository root:
