@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
-import { FlatList, Platform, TextInput } from 'react-native';
+import { FlatList, Linking, Platform, TextInput } from 'react-native';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import App from '../App';
 import { Action } from '../interface';
@@ -131,9 +131,10 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
   }
 });
 
-test('keeps the catalog readable with no wallet button on an unsupported Android device', async () => {
+test('keeps market data and legal links available without a compatible Android wallet', async () => {
   jest.mocked(seekerAvailable).mockResolvedValue(false);
   const platform = jest.replaceProperty(Platform, 'OS', 'android');
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const savedFetch = global.fetch;
   global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ stocks: [], source: 'CoinGecko' }) });
   let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
@@ -145,8 +146,19 @@ test('keeps the catalog readable with no wallet button on an unsupported Android
     expect(root.findAllByType(TextInput).some(node => node.props.accessibilityLabel === 'Search stocks')).toBe(true);
     await ReactTestRenderer.act(async () => { tab(root, 'Wallet').props.onPress(); });
     expect(root.findAllByType(SeekerConnectButton)).toHaveLength(0);
+    for (const [label, url] of [
+      ['Privacy Policy', 'https://tabstocks.app/privacy/'],
+      ['Terms of Use', 'https://tabstocks.app/terms/'],
+    ]) {
+      const link = root.findAll(node => node.props.accessibilityRole === 'link' &&
+        node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0];
+      if (!link) throw new Error('Missing legal link: ' + label);
+      await ReactTestRenderer.act(async () => { link.props.onPress(); });
+      expect(openURL).toHaveBeenLastCalledWith(url);
+    }
   } finally {
     await ReactTestRenderer.act(async () => { app?.unmount(); });
+    openURL.mockRestore();
     global.fetch = savedFetch;
     platform.restore();
   }
