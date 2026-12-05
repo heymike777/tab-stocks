@@ -59,7 +59,7 @@ function Change({ value }: { value: number | null }) {
   </Text>;
 }
 
-export function MarketChart({ stock, snapshot }: { stock: Stock; snapshot: MarketSnapshot }) {
+export function MarketChart({ stock, snapshot, version }: { stock: Stock; snapshot: MarketSnapshot; version: number }) {
   const [interval, setInterval] = useState<Interval>('1h');
   const [reading, setReading] = useState<{ interval: Interval; chart: Chart }>();
   const [failure, setFailure] = useState('');
@@ -70,12 +70,15 @@ export function MarketChart({ stock, snapshot }: { stock: Stock; snapshot: Marke
   useEffect(() => {
     let active = true;
     api.chart(mint, interval).then(result => {
-      if (active) setReading({ interval, chart: result });
+      if (active) {
+        setReading({ interval, chart: result });
+        setFailure('');
+      }
     }).catch(error => {
       if (active) setFailure(errorMessage(error));
     });
     return () => { active = false; };
-  }, [mint, interval, refresh]);
+  }, [mint, interval, refresh, version]);
 
   return (
     <View style={ui.section}>

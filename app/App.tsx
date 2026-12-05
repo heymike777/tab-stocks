@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
@@ -28,6 +28,7 @@ export default function App() {
   const [pending, setPending] = useState('');
   const [actionError, setActionError] = useState('');
   const inFlight = useRef(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const [watchlist, setWatchlist] = useState<string[]>();
   const [alerts, setAlerts] = useState<PriceAlert[]>();
@@ -39,6 +40,10 @@ export default function App() {
   const deviceQueue = useRef(Promise.resolve());
   const disconnecting = useRef(false);
   const selectedStock = market?.stocks.find(item => item.mint === selectedMint);
+
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [selectedMint, tab]);
 
   const refreshMarkets = useCallback(() => {
     setMarketLoading(true);
@@ -212,7 +217,13 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={ui.screen}>
         <StatusBar barStyle="light-content" />
+        {pending || actionError ? (
+          <View style={styles.status}>
+            <Message error={Boolean(actionError)}>{actionError || pending}</Message>
+          </View>
+        ) : null}
         <ScrollView
+          ref={scroll}
           contentContainerStyle={ui.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={marketLoading && Boolean(market)} onRefresh={refreshMarkets} tintColor={colors.green} colors={[colors.green]} />}
@@ -233,8 +244,6 @@ export default function App() {
             <Action label="Sign in with wallet" primary disabled={busy} onPress={() => run(() => signIn(session), 'Waiting for wallet signature…')} />
           )}
           {session && token && <Text style={ui.detail}>Wallet {session.address.slice(0, 6)}…{session.address.slice(-4)}</Text>}
-          {pending ? <Message>{pending}</Message> : null}
-          {actionError ? <Message error>{actionError}</Message> : null}
           {marketError ? (
             <View style={ui.section}>
               <Message error>{market ? 'Showing the last available prices. ' : ''}{marketError}</Message>
@@ -263,7 +272,7 @@ export default function App() {
               {selectedStock && market ? (
                 <View key={selectedMint} style={styles.asset}>
                   <Text accessibilityRole="header" style={ui.heading}>{selectedStock.ticker} · {selectedStock.name}</Text>
-                  <MarketChart stock={selectedStock} snapshot={market} />
+                  <MarketChart stock={selectedStock} snapshot={market} version={marketVersion} />
                   {token && session ? (
                     <>
                       <Action
@@ -300,4 +309,5 @@ export default function App() {
 const styles = StyleSheet.create({
   asset: { gap: 12 },
   seeker: { height: 48, flex: 1 },
+  status: { paddingHorizontal: 20, paddingVertical: 8, backgroundColor: colors.panel },
 });

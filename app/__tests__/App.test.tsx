@@ -1,9 +1,9 @@
 import React from 'react';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
-import { Platform } from 'react-native';
+import { Platform, TextInput } from 'react-native';
 import App from '../App';
 import { Action } from '../interface';
-import { connectWallet, signWalletMessage, type WalletSession } from '../wallet';
+import { connectWallet, signWalletMessage, signWalletTransaction, type WalletSession } from '../wallet';
 
 jest.mock('../Notifications', () => ({ Notifications: () => null }));
 jest.mock('@solana-mobile/seeker-connect-react-native', () => ({
@@ -13,6 +13,7 @@ jest.mock('../wallet', () => ({
   seekerAvailable: jest.fn().mockResolvedValue(false),
   connectWallet: jest.fn(),
   signWalletMessage: jest.fn(),
+  signWalletTransaction: jest.fn(),
 }));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -21,6 +22,7 @@ jest.mock('react-native-safe-area-context', () => {
 
 const mint = 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh';
 const wallet = '11111111111111111111111111111111';
+const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const base = 'https://api.tabstocks.app';
 const session = { kind: 'mwa', address: wallet } as WalletSession;
 const challenge = { challenge: 'challenge-id', message: 'exact server-issued text' };
@@ -31,9 +33,10 @@ function action(root: ReactTestInstance, label: string) {
   return candidate.props.onPress as () => void;
 }
 
-test('loads the catalog and chart, signs the challenge and saves the selected stock', async () => {
+test('signs in, reads the catalog and chart, saves the stock and submits only the reviewed swap', async () => {
   jest.mocked(connectWallet).mockResolvedValue(session);
   jest.mocked(signWalletMessage).mockResolvedValue({ session, signature: 'detached-signature' });
+  jest.mocked(signWalletTransaction).mockResolvedValue({ session, signedTransaction: 'signed-transaction' });
   const calls = jest.fn(async (_url: string, _options: RequestInit) => ({ ok: true, status: 200, json: async () => ({}) }));
   calls.mockImplementation(async (url, options) => {
     const path = url.slice(base.length);
@@ -52,6 +55,16 @@ test('loads the catalog and chart, signs the challenge and saves the selected st
       response = { alerts: [] };
     } else if (path === '/v1/stocks/' + mint + '/chart?interval=1h') {
       response = { source: 'CoinGecko', candles: [[1730000000, 119, 121, 118, 120, 25]] };
+    } else if (path === '/v1/stocks/' + mint) {
+      response = { mint, decimals: 8 };
+    } else if (path === '/v1/swap/order') {
+      response = {
+        transaction: 'unsigned-transaction', orderToken: 'reviewed-order', inputMint: usdc,
+        outputMint: mint, taker: wallet, inAmount: '10500000', outAmount: '10000000',
+        otherAmountThreshold: '9900000', swapMode: 'ExactIn',
+      };
+    } else if (path === '/v1/swap/execute') {
+      response = { status: 'Success' };
     } else {
       throw new Error('Unexpected request: ' + path);
     }
@@ -80,6 +93,20 @@ test('loads the catalog and chart, signs the challenge and saves the selected st
       headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
     }));
     expect(action(root, 'Remove from watchlist')).toBeDefined();
+    const amount = root.findAllByType(TextInput).find(node => node.props.accessibilityLabel === 'Amount in USDC');
+    await ReactTestRenderer.act(async () => { amount!.props.onChangeText('10.5'); });
+    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
+    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
+      body: JSON.stringify({ inputMint: usdc, outputMint: mint, amount: '10500000' }),
+    }));
+    expect(signWalletTransaction).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/execute', expect.anything());
+    await ReactTestRenderer.act(async () => { action(root, 'Sign and submit swap')(); });
+    expect(signWalletTransaction).toHaveBeenCalledWith(session, 'unsigned-transaction');
+    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/execute', expect.objectContaining({
+      body: JSON.stringify({ orderToken: 'reviewed-order', signedTransaction: 'signed-transaction' }),
+      headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
+    }));
   } finally {
     await ReactTestRenderer.act(async () => { app?.unmount(); });
     platform.restore();

@@ -6,10 +6,21 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
-  path: string,
-  config: { method?: string; token?: string; body?: object; timeout?: number } = {},
-): Promise<T> {
+type RequestConfig = { method?: string; token?: string; body?: object; timeout?: number; retryTransport?: boolean };
+
+async function request<T>(path: string, config: RequestConfig = {}): Promise<T> {
+  try {
+    return await fetchJson<T>(path, config);
+  } catch (error) {
+    const retry = config.retryTransport ?? !config.method;
+    if (!retry || !(error instanceof ApiError) || error.status !== 0) throw error;
+    // The Android process can lose its pooled connection when the wallet closes.
+    await new Promise<void>(resolve => setTimeout(resolve, 600));
+    return fetchJson<T>(path, config);
+  }
+}
+
+async function fetchJson<T>(path: string, config: RequestConfig): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeout ?? 15000);
   try {
@@ -91,10 +102,10 @@ export const api = {
   chart: (mint: string, interval: Interval) => request<Chart>(stockPath(mint) + '/chart?interval=' + interval),
   metadata: (mint: string) => request<{ mint: string; decimals: number }>(stockPath(mint)),
   challenge: (wallet: string) => request<{ challenge: string; message: string }>(
-    '/v1/auth/challenge', { method: 'POST', body: { wallet } },
+    '/v1/auth/challenge', { method: 'POST', body: { wallet }, retryTransport: true },
   ),
   verify: (challenge: string, signature: string) => request<{ token: string; wallet: string }>(
-    '/v1/auth/verify', { method: 'POST', body: { challenge, signature } },
+    '/v1/auth/verify', { method: 'POST', body: { challenge, signature }, retryTransport: true },
   ),
   watchlist: (token: string) => request<{ mints: string[] }>('/v1/watchlist', { token }),
   saveWatchlist: (token: string, mints: string[]) => request<{ mints: string[] }>(
