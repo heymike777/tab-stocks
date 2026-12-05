@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@react-native-firebase/app": "27.2.0",
+    "@react-native-firebase/crashlytics": "27.2.0",
+    "@react-native-firebase/messaging": "27.2.0",
     "@solana-mobile/mobile-wallet-adapter-protocol": "3.0.2",
     "@solana-mobile/seeker-connect-react-native": "0.2.0",
     "@solana-program/memo": "^0.15.0",

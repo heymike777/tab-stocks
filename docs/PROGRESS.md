@@ -6,5 +6,7 @@
 - Native React Native 0.88.1 Android and iOS projects generated. Local Android wallet verification code added for connect, sign message and sign memo.
 - [Setup checklist](SETUP_CHECKLIST.md) prepared for CoinGecko Analyst, Firebase, GitHub, backend hosting, RPC and release signing.
 - TypeScript, ESLint and the Jest render smoke test passed. The app lockfile contains zero Expo packages.
-- Android build pending. Gradle stopped during native C++ compilation with `No space left on device`. The local Pixel 9 emulator also lacks its system image.
+- Android Debug and unsigned arm64 Release builds passed. The dedicated TabStocks API 35 emulator has Google Play services.
+- Verified FCM on the emulator with live messages in the foreground, in the Android tray, and after tapping a notification with the app process stopped.
+- Verified a deliberately triggered Android fatal crash in the Firebase Crashlytics report. The release build uploaded the R8 mapping file. Debug crash collection is off by default.
 - First device acceptance test is to install the Android build with Fake Wallet and approve all three actions at zero balance. CoinGecko integration follows the wallet check required by the track.

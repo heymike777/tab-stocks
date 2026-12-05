@@ -2,6 +2,13 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+// A checkout without the Firebase client config can still build the wallet flow.
+def hasFirebaseConfig = file("google-services.json").isFile()
+if (hasFirebaseConfig) {
+    apply plugin: "com.google.gms.google-services"
+    apply plugin: "com.google.firebase.crashlytics"
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -103,6 +110,11 @@ android {
             }
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            if (hasFirebaseConfig) {
+                firebaseCrashlytics {
+                    nativeSymbolUploadEnabled true
+                }
+            }
         }
     }
 }

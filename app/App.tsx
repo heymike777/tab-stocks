@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
+import { Notifications } from './Notifications';
 import {
   connectWallet,
   disconnectWallet,
@@ -148,6 +149,7 @@ export default function App() {
               {result.text}
             </Text>
           )}
+          <Notifications />
         </ScrollView>
       </SafeAreaView>
     </SafeAreaProvider>

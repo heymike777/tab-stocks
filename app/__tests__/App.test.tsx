@@ -6,6 +6,7 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 
+jest.mock('../Notifications', () => ({ Notifications: () => null }));
 jest.mock('@solana-mobile/seeker-connect-react-native', () => ({
   SeekerConnectButton: 'SeekerConnectButton',
 }));

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">TabStocks</string>
+    <string name="notification_channel_alerts">Price alerts</string>
 </resources>
