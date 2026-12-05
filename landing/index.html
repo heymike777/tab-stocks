@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="TabStocks is an Android terminal for tokenized stocks and ETFs on Solana. Explore the starter market and see the Android preview.">
+    <meta name="description" content="Track tokenized U.S. stocks and ETFs, build a watchlist, and trade onchain with TabStocks on Solana.">
     <meta name="theme-color" content="#101418">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="TabStocks | Tokenized stocks on Solana">
-    <meta property="og:description" content="An Android terminal for tokenized stocks and ETFs on Solana.">
-    <title>TabStocks | Tokenized stocks on Solana</title>
+    <meta property="og:title" content="TabStocks | Trade stocks on Solana">
+    <meta property="og:description" content="Track tokenized U.S. stocks and ETFs, build a watchlist, and trade onchain with TabStocks on Solana.">
+    <title>TabStocks | Trade stocks on Solana</title>
     <link rel="stylesheet" href="styles.css">
     <script src="market.js" defer></script>
   </head>
@@ -19,7 +19,7 @@
         <a class="wordmark" href="#top">Tab<span>Stocks</span></a>
         <nav class="site-nav" aria-label="Main">
           <a href="#markets">Markets</a>
-          <a href="#android">Android preview</a>
+          <a href="#android">How it works</a>
         </nav>
       </div>
     </header>
@@ -27,23 +27,23 @@
     <main id="main">
       <section class="container hero" aria-labelledby="hero-title">
         <div>
-          <h1 id="hero-title">Stocks meet<br>Solana.</h1>
-          <p>An Android terminal for tokenized stocks and ETFs.</p>
-          <a class="primary-link" href="#markets">Explore markets</a>
+          <h1 id="hero-title">Trade stocks<br>on Solana.</h1>
+          <p>Follow tokenized U.S. stocks and ETFs. Trade onchain with your wallet.</p>
+          <a class="primary-link" href="#markets">Explore stocks &amp; ETFs</a>
         </div>
-        <figure class="hero-preview" data-slot="android-wallet" data-kind="product">
+        <figure class="hero-preview" data-slot="android-markets" data-kind="product">
           <div class="preview-stage">
-            <img class="preview-image" src="assets/wallet-preview.webp" width="1080" height="970" alt="TabStocks on Android showing the Wallet setup screen, the Connect wallet button, and enabled notifications" fetchpriority="high">
+            <img class="preview-image" src="assets/markets-preview.webp" width="1004" height="1450" alt="TabStocks market screen showing six stock and ETF tokens with their prices and 24-hour changes" fetchpriority="high">
           </div>
-          <figcaption>Wallet setup in the Android preview</figcaption>
+          <figcaption>Market snapshot from the Android app</figcaption>
         </figure>
       </section>
 
       <section id="markets" class="market" aria-labelledby="market-title">
         <div class="container section-grid">
           <div class="section-heading">
-            <h2 id="market-title">From stocks<br>to ETFs.</h2>
-            <p>Six tokenized assets from the starter catalog.</p>
+            <h2 id="market-title">Stocks &amp; ETFs.</h2>
+            <p>From NVIDIA and Tesla to the S&amp;P 500 and Nasdaq-100. Explore the tokenized assets in our starter catalog.</p>
           </div>
           <div class="catalog">
             <div class="market-filters" role="group" aria-label="Filter by asset type" hidden>
@@ -71,16 +71,17 @@
 
       <section id="android" class="container section-grid release" aria-labelledby="android-title">
         <div class="section-heading">
-          <h2 id="android-title">Built for Android.</h2>
+          <h2 id="android-title">From chart<br>to trade.</h2>
+          <p>Built for Solana Mobile Seeker.</p>
         </div>
         <dl class="release-notes">
           <div>
-            <dt>In the Android preview</dt>
-            <dd>Connect a Solana wallet and sign a test message or simulated transaction with an empty wallet.</dd>
+            <dt>Track your stocks</dt>
+            <dd>Read candlestick charts, save stocks to your watchlist, and set price alerts.</dd>
           </div>
           <div>
-            <dt>In development</dt>
-            <dd>Market charts, watchlists, price alerts and token swaps.</dd>
+            <dt>Buy and sell onchain</dt>
+            <dd>Review your swap quote, sign in Seeker Wallet, and submit the trade to Solana via Jupiter.</dd>
           </div>
         </dl>
       </section>

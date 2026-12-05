@@ -1,4 +1,4 @@
-/* Hallmark · shape: Split Studio · genre: editorial · theme: Manifesto, adapted to TabStocks · draw: eaa1ae · hero: Stage · nav: slab · footer: colophon · imagery: Android screenshot · signature: actual wallet setup · v2.0.0 */
+/* Hallmark · shape: Split Studio · genre: editorial · theme: Manifesto, adapted to TabStocks · draw: eaa1ae · hero: Stage · nav: slab · footer: colophon · imagery: Android screenshot · signature: stock market screen · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: S, lead with the actual Android build and use the starter catalog for asset examples */
 /* Hallmark · dismissed 77 · the requested small landing page fits the product preview, starter catalog and Android status in three sections. */
 /* Hallmark · finish review: in-thread · desktop and phone layouts, visible keyboard focus and compact section copy verified. */
@@ -177,7 +177,7 @@ a { color: inherit; }
   display: grid;
   place-items: center;
   min-height: clamp(23rem, 38vw, 34rem);
-  padding: clamp(1.75rem, 5.2vw, 5rem);
+  padding: clamp(1.75rem, 3.25vw, 2.75rem) clamp(1.75rem, 5.2vw, 5rem);
   border: 1px solid var(--color-stage-edge);
   background:
     linear-gradient(var(--color-stage-line) 1px, transparent 1px),
@@ -188,7 +188,7 @@ a { color: inherit; }
 }
 
 .preview-image {
-  width: min(100%, 24rem);
+  width: min(100%, 21rem);
   height: auto;
   border-radius: .625rem;
   box-shadow: .75rem 1.25rem 2.25rem var(--color-shadow);
