@@ -5,7 +5,12 @@ import { guides, hubs } from './guides.mjs';
 const origin = 'https://tabstocks.app';
 const source = import.meta.dirname;
 const output = join(source, 'dist');
-const pages = new Map([...hubs, ...guides].map(page => [page.slug, page]));
+const privacy = {
+  slug: 'privacy',
+  title: 'Privacy Policy',
+  description: 'How TabStocks handles wallet, trade, notification, and diagnostic data on Android and tabstocks.app.',
+};
+const pages = new Map([...hubs, ...guides, privacy].map(page => [page.slug, page]));
 const pathFor = slug => slug ? `/${slug}/` : '/';
 const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -53,6 +58,7 @@ function footer(current) {
       <div class="footer-brand">
         ${wordmark()}
         <p>Stocks and ETFs on Solana.</p>
+        <ul><li>${link(privacy.slug, current)}</li></ul>
       </div>
       ${columns}
     </div>
@@ -191,6 +197,8 @@ for (const hub of hubs) {
     await writePage({ ...guide, body: articleBody(guide, hub), structuredData: articleMetadata(guide, hub) });
   }
 }
+
+await writePage({ ...privacy, body: await readFile(join(source, 'privacy.html'), 'utf8') });
 
 const urls = ['', ...pages.keys()].map(slug => `  <url><loc>${origin + pathFor(slug)}</loc></url>`).join('\n');
 await Promise.all([

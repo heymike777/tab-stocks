@@ -395,6 +395,12 @@ a { color: inherit; }
 .article-copy section + section { margin-top: 2.25rem; }
 .article-copy h2 { margin-bottom: .625rem; font-size: clamp(1.25rem, 2.7vw, 1.65rem); letter-spacing: -.025em; line-height: 1.2; text-wrap: pretty; scroll-margin-top: 1.5rem; }
 .article-copy p { color: var(--color-muted); font-size: clamp(1rem, 1.3vw, 1.125rem); line-height: 1.7; }
+.privacy-details { margin: 0; padding-inline-start: 1.25rem; color: var(--color-muted); line-height: 1.7; }
+.privacy-details li + li { margin-top: .75rem; }
+.privacy-details strong { color: var(--color-ink); }
+.privacy-note { margin-top: 1rem; }
+.privacy-link { color: var(--color-accent); text-underline-offset: .25em; overflow-wrap: anywhere; }
+.privacy-link:hover { color: var(--color-accent-hover); }
 .source-list ul { margin: 0; padding-inline-start: 1.125rem; }
 .source-list li { padding-block: .25rem; }
 .source-list a { color: var(--color-accent); text-underline-offset: .25em; }
