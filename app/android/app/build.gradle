@@ -90,8 +90,8 @@ android {
         applicationId "app.tabstocks"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 101
-        versionName "1.0.1"
+        versionCode 103
+        versionName "1.0.3"
     }
     signingConfigs {
         if (releaseStoreFile) {

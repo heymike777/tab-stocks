@@ -1,124 +1,230 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api, intervals, type Candle, type Chart, type Interval, type MarketSnapshot, type Stock } from './api';
 import { Action, Attribution, colors, errorMessage, Message, ui, usd } from './interface';
 
-function Change({ value }: { value: number | null }) {
-  if (value === null) return <Text style={ui.detail}>—</Text>;
-  return <Text style={[ui.detail, { color: value < 0 ? colors.red : colors.green }]}>
-    {value > 0 ? '+' : ''}{value.toFixed(2)}%
-  </Text>;
-}
+const axisWidth = 68;
+const volumeHeight = 48;
+const dateOnly = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const clockOnly = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const timestamp = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const volumeLabel = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
 export function MarketChart({ stock, snapshot, version }: { stock: Stock; snapshot: MarketSnapshot; version: number }) {
   const [interval, setInterval] = useState<Interval>('1h');
-  const [reading, setReading] = useState<{ interval: Interval; chart: Chart }>();
+  const [charts, setCharts] = useState<Partial<Record<Interval, Chart>>>({});
   const [failure, setFailure] = useState('');
-  const [refresh, setRefresh] = useState(0);
-  const chart = reading?.interval === interval ? reading.chart : undefined;
+  const [retry, setRetry] = useState(0);
+  const { height } = useWindowDimensions();
+  const plotHeight = Math.round(Math.max(250, Math.min(height * 0.41, 435)));
+  const chart = charts[interval];
   const mint = stock.mint;
 
   useEffect(() => {
     let active = true;
     api.chart(mint, interval).then(result => {
       if (active) {
-        setReading({ interval, chart: result });
+        setCharts(current => ({ ...current, [interval]: result }));
         setFailure('');
       }
     }).catch(error => {
       if (active) setFailure(errorMessage(error));
     });
     return () => { active = false; };
-  }, [mint, interval, refresh, version]);
+  }, [mint, interval, retry, version]);
 
+  const change = stock.change24h;
   return (
-    <View style={ui.section}>
-      <View style={ui.between}>
-        <Text style={ui.price}>{stock.priceUsd === null ? '—' : usd.format(stock.priceUsd)}</Text>
-        <Change value={stock.change24h} />
+    <View style={styles.section}>
+      <View style={styles.quote}>
+        <View style={ui.row}>
+          <Text style={styles.price}>{stock.priceUsd === null ? '—' : usd.format(stock.priceUsd)}</Text>
+          {change !== null && (
+            <Text style={[styles.change, change < 0 && styles.changeDown]}>
+              {change > 0 ? '+' : ''}{change.toFixed(2)}%  24h
+            </Text>
+          )}
+        </View>
+        {stock.volume24hUsd !== null && <Text style={ui.detail}>24h volume {usd.format(stock.volume24hUsd)}</Text>}
       </View>
-      <Attribution source={snapshot.source} />
-      {stock.issuer && <Text style={ui.detail}>{stock.issuer} · {stock.assetType}</Text>}
-      {stock.volume24hUsd !== null && <Text style={ui.detail}>24h volume {usd.format(stock.volume24hUsd)}</Text>}
-      <View style={ui.wrap}>
-        {intervals.map(value => (
-          <Action
-            key={value}
-            label={value}
-            selected={value === interval}
-            onPress={() => {
-              if (value === interval) return;
-              setFailure('');
-              setInterval(value);
-            }}
-          />
-        ))}
+      <View style={styles.chartCard}>
+        <View accessibilityRole="tablist" accessibilityLabel="Chart timeframe" style={styles.periods}>
+          {intervals.map(value => (
+            <Pressable
+              key={value}
+              accessibilityRole="tab"
+              accessibilityLabel={value}
+              accessibilityState={{ selected: interval === value }}
+              style={[styles.period, interval === value && styles.activePeriod]}
+              onPress={() => {
+                if (value === interval) return;
+                setFailure('');
+                setInterval(value);
+              }}
+            >
+              <Text style={[styles.periodText, interval === value && styles.activePeriodText]}>{value}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {chart?.candles.length ? (
+          <Candlesticks key={interval} candles={chart.candles} interval={interval} plotHeight={plotHeight} />
+        ) : (
+          <View style={[styles.placeholder, { minHeight: plotHeight + volumeHeight }]}>
+            {!chart && !failure && <ActivityIndicator color={colors.green} />}
+            <Message>{chart ? 'No candles for this timeframe.' : failure ? 'Chart unavailable.' : 'Loading chart…'}</Message>
+          </View>
+        )}
+        <View style={styles.attribution}>
+          <Attribution source={chart?.source ?? snapshot.source} />
+          {chart && chart.source !== snapshot.source && <Attribution source={snapshot.source} />}
+          {chart?.stale && <Message>Showing the last available chart.</Message>}
+          {failure ? (
+            <>
+              <Message error>{failure}</Message>
+              <Action label="Retry chart" onPress={() => { setFailure(''); setRetry(value => value + 1); }} />
+            </>
+          ) : null}
+        </View>
       </View>
-      {chart?.candles.length ? <Candlesticks candles={chart.candles} /> : !failure && (
-        <Message>{chart ? 'No candles for this interval.' : 'Loading chart…'}</Message>
-      )}
-      {chart && <Attribution source={chart.source} />}
-      {chart?.stale && <Message>Showing the last available chart.</Message>}
-      {failure ? (
-        <>
-          <Message error>{failure}</Message>
-          <Action label="Retry chart" onPress={() => { setFailure(''); setRefresh(value => value + 1); }} />
-        </>
-      ) : null}
     </View>
   );
 }
 
-const chartHeight = 140;
-function Candlesticks({ candles }: { candles: Candle[] }) {
+function Candlesticks({ candles, interval, plotHeight }: { candles: Candle[]; interval: Interval; plotHeight: number }) {
   const [width, setWidth] = useState(0);
   const [selection, setSelection] = useState<number>();
-  const windowSize = Math.max(12, Math.floor(width / 7));
-  const visible = candles.slice(-windowSize);
-  const max = Math.max(...visible.map(item => item[2]));
+  const visible = candles.slice(-Math.max(20, Math.floor(width / 6)));
+  const selectedIndex = visible.findIndex(item => item[0] === selection);
+  const latest = visible[visible.length - 1];
+  const candle = visible[selectedIndex] ?? latest;
+  const [time, open, high, low, close, volume] = candle;
   const min = Math.min(...visible.map(item => item[3]));
+  const max = Math.max(...visible.map(item => item[2]));
+  const padding = (max - min || Math.abs(max) * 0.02 || 0.01) * 0.09;
+  const bottom = Math.max(0, min - padding);
+  const top = max + padding;
+  const fractionDigits = Math.max(2, Math.min(12, 1 - Math.floor(Math.log10(top - bottom))));
+  const prices = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: fractionDigits });
+  const scale = (value: number) => (top - value) / (top - bottom) * plotHeight;
   const unit = width / visible.length;
-  const scale = (price: number) => 4 + (max - price) / (max - min || 1) * (chartHeight - 8);
-  const selected = visible.find(item => item[0] === selection) ?? visible[visible.length - 1];
+  const maxVolume = Math.max(1, ...visible.map(item => item[5]));
+  const cursorY = scale(close);
+  const cursorColor = close >= open ? colors.green : colors.red;
+  const tickCount = Math.min(4, visible.length);
+  const showTimes = interval !== '4h' && interval !== '1d';
+  const spansDays = dateOnly.format(visible[0][0] * 1000) !== dateOnly.format(latest[0] * 1000);
+  const timeTicks = Array.from({ length: tickCount }, (_, index) =>
+    Math.round(index * (visible.length - 1) / Math.max(1, tickCount - 1)));
+
   return (
-    <View>
-      <Text style={ui.detail}>{usd.format(max)}</Text>
-      <View
-        onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-        style={styles.chart}
-        accessibilityLabel="Price candlestick chart"
-        onStartShouldSetResponder={() => true}
-        onResponderRelease={({ nativeEvent }) => {
-          const index = Math.floor(nativeEvent.locationX / unit);
-          setSelection(visible[index]?.[0]);
-        }}
-      >
-        {width > 0 && visible.map(([time, open, high, low, close], index) => {
-          const color = close >= open ? colors.green : colors.red;
-          const left = index * unit + unit / 2;
-          const wick = scale(high);
-          const body = scale(Math.max(open, close));
-          return (
-            <View key={time} style={StyleSheet.absoluteFill} pointerEvents="none">
-              <View style={[styles.candle, styles.wick, { left, top: wick, height: Math.max(1, scale(low) - wick), backgroundColor: color }]} />
-              <View style={[styles.candle, { left: left - unit * 0.3, top: body,
-                width: unit * 0.6, height: Math.max(2, scale(Math.min(open, close)) - body),
-                backgroundColor: color }, selected[0] !== time && styles.unselected]} />
-            </View>
-          );
+    <>
+      <View style={styles.chartInfo}>
+        <View style={ui.between}>
+          <Text style={styles.chartDate}>{timestamp.format(new Date(time * 1000))}</Text>
+          <Text style={styles.metric}>Vol {volumeLabel.format(volume)}</Text>
+        </View>
+        <View style={styles.metrics}>
+          {([['O', open], ['H', high], ['L', low], ['C', close]] as const).map(([label, price]) => (
+            <Text key={label} style={styles.metric}>{label} <Text style={styles.metricValue}>{prices.format(price)}</Text></Text>
+          ))}
+        </View>
+      </View>
+      <View style={styles.plotRow}>
+        <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={[styles.plot, { height: plotHeight + volumeHeight }]}>
+          {[0, 1, 2, 3, 4].map(index => <View key={index} style={[styles.horizontal, { top: index * plotHeight / 4 }]} />)}
+          {timeTicks.slice(1, -1).map(index => <View key={index} style={[styles.vertical, { left: (index + 0.5) * unit }]} />)}
+          {width > 0 && visible.map(([candleTime, first, peak, trough, last, size], index) => {
+            const color = last >= first ? colors.green : colors.red;
+            const x = (index + 0.5) * unit;
+            const bodyWidth = Math.max(1, Math.floor(unit * 0.66));
+            const left = x - bodyWidth / 2;
+            return (
+              <View key={candleTime} pointerEvents="none" style={StyleSheet.absoluteFill}>
+                <View style={[styles.mark, styles.wick, { left: x, top: scale(peak), height: Math.max(1, scale(trough) - scale(peak)), backgroundColor: color }]} />
+                <View style={[styles.mark, { left, width: bodyWidth, top: scale(Math.max(first, last)), height: Math.max(2, Math.abs(scale(first) - scale(last))), backgroundColor: color }]} />
+                <View style={[styles.mark, styles.volume, { left, width: bodyWidth, height: size / maxVolume * (volumeHeight - 8), backgroundColor: color }]} />
+              </View>
+            );
+          })}
+          <View style={[styles.horizontal, styles.priceLine, { top: cursorY, borderTopColor: cursorColor }]} />
+          {selectedIndex >= 0 && <View style={[styles.vertical, styles.cursor, { left: (selectedIndex + 0.5) * unit }]} />}
+          <Pressable
+            accessibilityRole="adjustable"
+            accessibilityLabel="Price candlestick chart"
+            accessibilityHint="Use increment or decrement to browse candles."
+            accessibilityValue={{ text: timestamp.format(new Date(time * 1000)) + ', close ' + usd.format(close) }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={({ nativeEvent }) => {
+              const step = nativeEvent.actionName === 'increment' ? 1 : -1;
+              const currentIndex = selectedIndex < 0 ? visible.length - 1 : selectedIndex;
+              const index = Math.max(0, Math.min(visible.length - 1, currentIndex + step));
+              setSelection(visible[index][0]);
+            }}
+            style={StyleSheet.absoluteFill}
+            onPress={({ nativeEvent }) => {
+              if (unit <= 0) return;
+              const index = Math.max(0, Math.min(visible.length - 1, Math.floor(nativeEvent.locationX / unit)));
+              setSelection(index === selectedIndex ? undefined : visible[index][0]);
+            }}
+          />
+        </View>
+        <View style={styles.axis} accessible={false} importantForAccessibility="no-hide-descendants">
+          {[0, 1, 2, 3, 4].map(index => {
+            const y = index * plotHeight / 4;
+            return Math.abs(y - cursorY) > 16 && (
+              <Text key={index} numberOfLines={1} adjustsFontSizeToFit style={[styles.axisLabel, { top: y - 7 }]}>
+                {prices.format(top - index * (top - bottom) / 4)}
+              </Text>
+            );
+          })}
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.axisLabel, styles.axisPrice, { top: cursorY - 10, backgroundColor: cursorColor }]}>
+            {prices.format(close)}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.times} importantForAccessibility="no-hide-descendants">
+        {timeTicks.map(index => {
+          const timeMs = visible[index][0] * 1000;
+          const day = dateOnly.format(timeMs);
+          const label = showTimes ? (spansDays ? day + '\n' : '') + clockOnly.format(timeMs) : day;
+          return <Text key={index} style={styles.timeLabel}>{label}</Text>;
         })}
       </View>
-      <Text style={ui.detail}>{usd.format(min)}</Text>
-      <Text style={ui.detail}>
-        {new Date(selected[0] * 1000).toLocaleString()} · Close {usd.format(selected[4])}
-      </Text>
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  chart: { height: chartHeight, borderBottomWidth: 1, borderBottomColor: colors.border },
-  candle: { position: 'absolute' },
+  section: { gap: 12 },
+  quote: { gap: 2 },
+  price: { ...ui.price, fontSize: 33, letterSpacing: -0.8, flexShrink: 1 },
+  change: { color: colors.green, backgroundColor: '#1d352f', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, fontWeight: '700', fontSize: 12, fontVariant: ['tabular-nums'] },
+  changeDown: { color: colors.red, backgroundColor: '#402b34' },
+  chartCard: { borderWidth: 1, borderColor: '#26333d', backgroundColor: '#111a21', borderRadius: 20, paddingTop: 7, paddingHorizontal: 8, paddingBottom: 9, gap: 6 },
+  periods: { flexDirection: 'row', backgroundColor: '#19242c', borderRadius: 13, paddingHorizontal: 3, gap: 2 },
+  period: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+  activePeriod: { backgroundColor: '#30463f' },
+  periodText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  activePeriodText: { color: colors.green, fontWeight: '800' },
+  chartInfo: { paddingHorizontal: 4, paddingVertical: 3, gap: 2 },
+  chartDate: { color: colors.text, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  metrics: { flexDirection: 'row', columnGap: 10, rowGap: 2, flexWrap: 'wrap' },
+  metric: { color: colors.muted, fontSize: 11, fontVariant: ['tabular-nums'] },
+  metricValue: { color: colors.text, fontWeight: '600' },
+  plotRow: { flexDirection: 'row', marginTop: 4 },
+  plot: { flex: 1, overflow: 'hidden', borderBottomColor: '#273741', borderBottomWidth: StyleSheet.hairlineWidth },
+  horizontal: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#34444f' },
+  vertical: { position: 'absolute', top: 0, bottom: 0, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: '#2c3b44' },
+  mark: { position: 'absolute' },
   wick: { width: 1 },
-  unselected: { opacity: 0.76 },
+  volume: { opacity: 0.38, bottom: 1 },
+  cursor: { borderLeftColor: '#d3e0e9' },
+  priceLine: { borderStyle: 'dashed', opacity: 0.8 },
+  axis: { width: axisWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: '#34444f' },
+  axisLabel: { position: 'absolute', right: 0, left: 4, textAlign: 'right', color: colors.muted, fontSize: 10, fontVariant: ['tabular-nums'] },
+  axisPrice: { color: '#111a21', fontWeight: '800', textAlign: 'center', paddingHorizontal: 2, paddingVertical: 3, borderRadius: 5 },
+  times: { flexDirection: 'row', justifyContent: 'space-between', marginRight: axisWidth },
+  timeLabel: { color: colors.muted, fontSize: 10, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  attribution: { paddingHorizontal: 4, gap: 5 },
+  placeholder: { justifyContent: 'center', alignItems: 'center', gap: 10, padding: 16 },
 });

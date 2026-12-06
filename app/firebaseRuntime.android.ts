@@ -14,7 +14,7 @@ export function isAndroidFirebaseConfigured() {
   );
 }
 
-export function startAndroidFirebase() {
+export function startFirebase() {
   if (!isAndroidFirebaseConfigured()) return;
 
   // Constructing the module attaches the JavaScript exception handlers.

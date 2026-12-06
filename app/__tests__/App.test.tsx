@@ -1,12 +1,14 @@
 import React from 'react';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
-import { FlatList, Linking, Platform, TextInput } from 'react-native';
+import { FlatList, Linking, Modal, Platform, TextInput } from 'react-native';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import App from '../App';
+import type { Stock } from '../api';
 import { Action } from '../interface';
 import { connectWallet, seekerAvailable, signWalletMessage, signWalletTransaction, type WalletSession } from '../wallet';
 
 jest.mock('../Notifications', () => ({ Notifications: () => null }));
+jest.mock('../firebaseRuntime', () => ({ revokeNotificationRegistration: jest.fn() }));
 jest.mock('@solana-mobile/seeker-connect-react-native', () => ({
   SeekerConnectButton: 'SeekerConnectButton',
 }));
@@ -41,6 +43,25 @@ function tab(root: ReactTestInstance, label: string) {
   return control;
 }
 
+function press(root: ReactTestInstance, label: string) {
+  const control = root.findAll(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0];
+  if (!control) throw new Error('Missing control: ' + label);
+  return control.props.onPress as () => void;
+}
+
+async function closePopup(root: ReactTestInstance, label: string) {
+  jest.useFakeTimers();
+  try {
+    await ReactTestRenderer.act(async () => {
+      press(root, label)();
+      jest.advanceTimersByTime(250);
+    });
+    expect(root.findAllByType(Modal)).toHaveLength(0);
+  } finally {
+    jest.useRealTimers();
+  }
+}
+
 test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter swap', async () => {
   jest.mocked(seekerAvailable).mockResolvedValue(true);
   jest.mocked(connectWallet).mockResolvedValue(session);
@@ -63,7 +84,7 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
       response = { mints: options.method === 'PUT' ? [mint] : [] };
     } else if (path === '/v1/alerts') {
       response = { alerts: [] };
-    } else if (path === '/v1/stocks/' + mint + '/chart?interval=1h') {
+    } else if (['1h', '4h'].some(interval => path === '/v1/stocks/' + mint + '/chart?interval=' + interval)) {
       response = { source: 'CoinGecko', candles: [[1730000000, 119, 121, 118, 120, 25]] };
     } else if (path === '/v1/stocks/' + mint) {
       response = { mint, decimals: 8 };
@@ -103,6 +124,9 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
     expect(stock).toBeDefined();
     await ReactTestRenderer.act(async () => { stock!.props.onPress(); });
     expect(calls).toHaveBeenCalledWith(base + '/v1/stocks/' + mint + '/chart?interval=1h', expect.anything());
+    await ReactTestRenderer.act(async () => { tab(root, '4h').props.onPress(); });
+    expect(tab(root, '4h').props.accessibilityState.selected).toBe(true);
+    expect(calls).toHaveBeenCalledWith(base + '/v1/stocks/' + mint + '/chart?interval=4h', expect.anything());
     await ReactTestRenderer.act(async () => { action(root, 'Save to watchlist')(); });
     expect(calls).toHaveBeenCalledWith(base + '/v1/watchlist', expect.objectContaining({
       method: 'PUT',
@@ -110,6 +134,11 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
       headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
     }));
     expect(action(root, 'Remove from watchlist')).toBeDefined();
+    await ReactTestRenderer.act(async () => { press(root, 'Sell')(); });
+    expect(root.findAllByType(TextInput).some(node => node.props.accessibilityLabel === 'Amount in NVDAx')).toBe(true);
+    expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/order', expect.anything());
+    await closePopup(root, 'Close trade');
+    await ReactTestRenderer.act(async () => { press(root, 'Buy')(); });
     const amount = root.findAllByType(TextInput).find(node => node.props.accessibilityLabel === 'Amount in USDC');
     await ReactTestRenderer.act(async () => { amount!.props.onChangeText('10.5'); });
     await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
@@ -127,6 +156,55 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
   } finally {
     await ReactTestRenderer.act(async () => { app?.unmount(); });
     platform.restore();
+    global.fetch = savedFetch;
+  }
+});
+
+test('filters Stocks by provider together with search and asset type, and clears all filters', async () => {
+  const rows = [
+    { mint: 'nvidia-xstocks', ticker: 'NVDAX', issuer: 'xStocks', assetType: 'stock' },
+    { mint: 'nvidia-ondo', ticker: 'NVDAON', issuer: 'Ondo Finance', assetType: 'stock' },
+    { mint: 'qqq-ondo', ticker: 'QQQON', issuer: 'Ondo Finance', assetType: 'etf' },
+    { mint: 'spy-ondo', ticker: 'SPYON', issuer: 'Ondo Finance', assetType: 'etf' },
+    { mint: 'nvidia-securitize', ticker: 'NVDA', issuer: 'Securitize', assetType: 'stock' },
+    { mint: 'qqq-backpack', ticker: 'QQQ', issuer: 'Backpack Securities', assetType: 'etf' },
+  ].map(row => ({ ...row, name: row.ticker, priceUsd: 120, change24h: 1.2, volume24hUsd: 25 }));
+  const savedFetch = global.fetch;
+  jest.mocked(seekerAvailable).mockResolvedValue(false);
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ stocks: rows, source: 'CoinGecko' }) });
+  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
+  try {
+    await ReactTestRenderer.act(async () => { app = ReactTestRenderer.create(<App />); });
+    const root = app!.root;
+    const visible = () => root.findByType(FlatList).props.data as Stock[];
+    const search = () => root.findAllByType(TextInput).find(node => node.props.accessibilityLabel === 'Search stocks')!;
+    async function choose(label: string) {
+      await ReactTestRenderer.act(async () => { press(root, 'Filter by provider')(); });
+      await closePopup(root, label);
+    }
+
+    expect(visible()).toHaveLength(rows.length);
+    for (const issuer of ['xStocks', 'Ondo Finance', 'Securitize', 'Backpack Securities']) {
+      await choose(issuer);
+      expect(visible().map(row => row.mint)).toEqual(rows.filter(row => row.issuer === issuer).map(row => row.mint));
+    }
+    await choose('All providers');
+    expect(visible()).toHaveLength(rows.length);
+
+    await choose('Ondo Finance');
+    await ReactTestRenderer.act(async () => { tab(root, 'ETFs only').props.onPress(); });
+    expect(visible().map(row => row.mint)).toEqual(['qqq-ondo', 'spy-ondo']);
+    await ReactTestRenderer.act(async () => { search().props.onChangeText('qqq'); });
+    expect(visible().map(row => row.mint)).toEqual(['qqq-ondo']);
+
+    await choose('Securitize');
+    expect(visible()).toHaveLength(0);
+    await ReactTestRenderer.act(async () => { action(root, 'Reset filters')(); });
+    expect(visible()).toHaveLength(rows.length);
+    expect(search().props.value).toBe('');
+    expect(tab(root, 'All asset types').props.accessibilityState.selected).toBe(true);
+  } finally {
+    await ReactTestRenderer.act(async () => { app?.unmount(); });
     global.fetch = savedFetch;
   }
 });

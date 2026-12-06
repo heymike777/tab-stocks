@@ -1,7 +1,7 @@
 module.exports = {
   dependencies: {
-    '@react-native-firebase/app': { platforms: { ios: null } },
-    '@react-native-firebase/messaging': { platforms: { ios: null } },
-    '@react-native-firebase/crashlytics': { platforms: { ios: null } },
+    'react-native-nitro-modules': { platforms: { ios: null } },
+    'react-native-quick-base64': { platforms: { ios: null } },
+    'react-native-quick-crypto': { platforms: { ios: null } },
   },
 };

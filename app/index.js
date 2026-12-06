@@ -6,7 +6,7 @@ import './polyfill';
 import { AppRegistry } from 'react-native';
 import App from './App';
 import { name as appName } from './app.json';
-import { startAndroidFirebase } from './firebaseRuntime';
+import { startFirebase } from './firebaseRuntime';
 
-startAndroidFirebase();
+startFirebase();
 AppRegistry.registerComponent(appName, () => App);

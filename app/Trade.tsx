@@ -33,14 +33,16 @@ function tokenAmount(amount: string, decimals: number) {
   return padded.slice(0, -decimals) + (fraction ? '.' + fraction : '');
 }
 
-export function Trade({ stock, session, token, pending, run }: {
+export type TradeSide = 'buy' | 'sell';
+
+export function Trade({ stock, side, session, token, pending, run }: {
   stock: Stock;
+  side: TradeSide;
   session: WalletSession;
   token: string;
   pending: boolean;
   run: (action: () => Promise<void>, label: string) => void;
 }) {
-  const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [amount, setAmount] = useState('');
   const [quote, setQuote] = useState<Quote>();
   const [status, setStatus] = useState('');
@@ -108,11 +110,6 @@ export function Trade({ stock, session, token, pending, run }: {
 
   return (
     <View style={ui.section}>
-      <Text accessibilityRole="header" style={ui.heading}>Swap with Jupiter</Text>
-      <View style={ui.row}>
-        <Action label="Buy" selected={side === 'buy'} disabled={pending} onPress={() => { reset(); setSide('buy'); }} />
-        <Action label="Sell" selected={side === 'sell'} disabled={pending} onPress={() => { reset(); setSide('sell'); }} />
-      </View>
       <TextInput
         accessibilityLabel={'Amount in ' + inputSymbol}
         placeholder={'Amount in ' + inputSymbol}

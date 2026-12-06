@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, FlatList, Platform, RefreshControl, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, FlatList, Platform, Pressable, RefreshControl, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import { AlertForm, AlertList } from './AlertForm';
@@ -8,10 +8,11 @@ import { BottomTabs, type Tab } from './BottomTabs';
 import { revokeNotificationRegistration } from './firebaseRuntime';
 import { Action, Attribution, colors, errorMessage, Message, ui } from './interface';
 import { LegalLinks } from './LegalLinks';
-import { BoardHeader, filterStocks, type MarketCategory, StockCard } from './MarketBoard';
+import { BoardHeader, filterStocks, type MarketCategory, type MarketProvider, StockCard } from './MarketBoard';
 import { MarketChart } from './Markets';
 import { Notifications } from './Notifications';
-import { Trade } from './Trade';
+import { TradeBar, TradeSheet } from './StockTrade';
+import { Trade, type TradeSide } from './Trade';
 import { connectWallet, disconnectWallet, seekerAvailable, signWalletMessage, type WalletSession } from './wallet';
 
 type SeekerAvailability = 'checking' | 'available' | 'unavailable' | 'error';
@@ -20,7 +21,10 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Stocks');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<MarketCategory>('All');
+  const [provider, setProvider] = useState<MarketProvider>();
   const [selectedMint, setSelectedMint] = useState<string>();
+  const [tradeSide, setTradeSide] = useState<TradeSide>();
+  const [alertOpen, setAlertOpen] = useState(false);
   const [market, setMarket] = useState<MarketSnapshot>();
   const [marketError, setMarketError] = useState('');
   const [marketLoading, setMarketLoading] = useState(true);
@@ -101,6 +105,8 @@ export default function App() {
   const openAsset = useCallback((mint: string) => {
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) return;
     setActionError('');
+    setTradeSide(undefined);
+    setAlertOpen(false);
     setSelectedMint(mint);
   }, []);
 
@@ -247,10 +253,10 @@ export default function App() {
   const showsQuotes = stocksTab || watchlistTab || Boolean(selectedMint);
   const cards = useMemo(() => {
     const stocks = market?.stocks ?? [];
-    if (stocksTab) return filterStocks(stocks, query, category);
+    if (stocksTab) return filterStocks(stocks, query, category, provider);
     if (watchlistTab && token && watchlist) return stocks.filter(item => watchlist.includes(item.mint));
     return [];
-  }, [category, market, query, stocksTab, token, watchlist, watchlistTab]);
+  }, [category, market, provider, query, stocksTab, token, watchlist, watchlistTab]);
 
   useEffect(() => {
     if (!showsQuotes) return;
@@ -262,19 +268,75 @@ export default function App() {
 
   function selectTab(next: Tab) {
     setSelectedMint(undefined);
+    setTradeSide(undefined);
     setTab(next);
     setActionError('');
   }
+
+  function closeTrade() {
+    if (inFlight.current) return false;
+    setTradeSide(undefined);
+    setActionError('');
+  }
+
+  const walletEntry = (
+    <>
+      {!session && (Platform.OS !== 'android' || seeker === 'unavailable') && (
+        <Message>To connect a wallet, open TabStocks on a Solana Mobile Seeker with its wallet set up.</Message>
+      )}
+      {!session && Platform.OS === 'android' && seeker === 'checking' && <Message>Checking Seeker Connect…</Message>}
+      {!session && Platform.OS === 'android' && seeker === 'error' && (
+        <>
+          <Message error>Could not check Seeker Wallet.</Message>
+          <Action label="Retry Seeker Connect" onPress={() => {
+            setSeeker('checking');
+            setSeekerRetry(value => value + 1);
+          }} />
+        </>
+      )}
+      {!session && Platform.OS === 'android' && seeker === 'available' && (
+        <SeekerConnectButton theme="dark" style={styles.seeker} enabled={!busy} onPress={connect} />
+      )}
+      {session && !token && (
+        <SeekerConnectButton
+          variant="sign-in"
+          theme="dark"
+          style={styles.seeker}
+          enabled={!busy && seeker === 'available'}
+          onPress={() => run(() => signIn(session), 'Waiting for Seeker Wallet signature…')}
+        />
+      )}
+    </>
+  );
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={ui.screen}>
         <StatusBar barStyle="light-content" />
-        {pending || actionError ? (
+        {!tradeSide && (pending || actionError) ? (
           <View style={styles.status}>
             <Message error={Boolean(actionError)}>{actionError || pending}</Message>
           </View>
         ) : null}
+        {selectedMint && (
+          <View style={styles.detailHeader}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={'Back to ' + tab}
+              disabled={busy}
+              onPress={() => setSelectedMint(undefined)}
+              style={styles.back}
+            >
+              <View style={styles.chevron} />
+            </Pressable>
+            <View style={ui.fill}>
+              <Text accessibilityRole="header" style={styles.ticker}>{selectedStock?.ticker ?? 'Stock'}</Text>
+              {selectedStock && (
+                <Text numberOfLines={1} style={ui.detail}>{selectedStock.name}{selectedStock.issuer ? ' · ' + selectedStock.issuer : ''}</Text>
+              )}
+            </View>
+          </View>
+        )}
         <FlatList
           ref={scroll}
           data={cards}
@@ -298,9 +360,11 @@ export default function App() {
                   snapshot={market}
                   query={query}
                   category={category}
+                  provider={provider}
                   count={cards.length}
                   onSearch={setQuery}
                   onCategory={setCategory}
+                  onProvider={setProvider}
                 />
               ) : !selectedMint && <Text accessibilityRole="header" style={ui.title}>{tab}</Text>}
 
@@ -314,7 +378,7 @@ export default function App() {
               {stocksTab && market && cards.length === 0 && (
                 <View style={ui.section}>
                   <Message>No stocks match your search and filters.</Message>
-                  <Action label="Reset filters" onPress={() => { setQuery(''); setCategory('All'); }} />
+                  <Action label="Reset filters" onPress={() => { setQuery(''); setCategory('All'); setProvider(undefined); }} />
                 </View>
               )}
               {token && accountError && !stocksTab && (
@@ -325,36 +389,26 @@ export default function App() {
               )}
 
               {selectedMint && (
-                <>
-                  <View style={styles.back}>
-                    <Action label={'‹  ' + tab} disabled={busy} onPress={() => setSelectedMint(undefined)} />
-                  </View>
-                  {selectedStock && market ? (
-                    <View key={selectedMint} style={styles.sections}>
-                      <View>
-                        <Text accessibilityRole="header" style={ui.title}>{selectedStock.ticker}</Text>
-                        <Text style={ui.body}>{selectedStock.name}</Text>
-                      </View>
-                      <MarketChart stock={selectedStock} snapshot={market} version={marketVersion} />
-                      {token && session ? (
-                        <>
+                selectedStock && market ? (
+                  <View key={selectedMint} style={styles.sections}>
+                    <MarketChart stock={selectedStock} snapshot={market} version={marketVersion} />
+                    {token && session && (
+                      <>
+                        <View style={ui.wrap}>
                           <Action
                             label={watchlist?.includes(selectedStock.mint) ? 'Remove from watchlist' : 'Save to watchlist'}
                             disabled={busy || !watchlist}
                             onPress={() => save(selectedStock.mint)}
                           />
-                          {alerts && <AlertForm mint={selectedStock.mint} pending={busy} onCreate={createAlert} />}
-                          <Trade stock={selectedStock} session={session} token={token} pending={busy} run={run} />
-                        </>
-                      ) : (
-                        <View style={ui.section}>
-                          <Message>Connect Seeker Wallet to save this stock, set an alert, or swap.</Message>
-                          <Action label="Open Wallet" disabled={busy} onPress={() => selectTab('Wallet')} />
+                          {alerts && (
+                            <Action label={alertOpen ? 'Hide alert form' : 'Set price alert'} disabled={busy} onPress={() => setAlertOpen(value => !value)} />
+                          )}
                         </View>
-                      )}
-                    </View>
-                  ) : <Message>{market ? 'This asset is unavailable in the current catalog.' : 'Loading the alert’s asset…'}</Message>}
-                </>
+                        {alerts && alertOpen && <AlertForm mint={selectedStock.mint} pending={busy} onCreate={createAlert} />}
+                      </>
+                    )}
+                  </View>
+                ) : <Message>{market ? 'This asset is unavailable in the current catalog.' : 'Loading the alert’s asset…'}</Message>
               )}
 
               {watchlistTab && (
@@ -383,37 +437,9 @@ export default function App() {
               {walletTab && (
                 <View style={ui.section}>
                   <Text style={ui.heading}>Seeker Wallet</Text>
-                  {!session && (Platform.OS !== 'android' || seeker === 'unavailable') && (
-                    <Message>To connect a wallet, open TabStocks on a Solana Mobile Seeker with its wallet set up.</Message>
-                  )}
-                  {!session && Platform.OS === 'android' && seeker === 'checking' && <Message>Checking Seeker Connect…</Message>}
-                  {!session && Platform.OS === 'android' && seeker === 'error' && (
-                    <>
-                      <Message error>Could not check Seeker Wallet.</Message>
-                      <Action label="Retry Seeker Connect" onPress={() => {
-                        setSeeker('checking');
-                        setSeekerRetry(value => value + 1);
-                      }} />
-                    </>
-                  )}
-                  {!session && Platform.OS === 'android' && seeker === 'available' && (
-                    <SeekerConnectButton theme="dark" style={styles.seeker} enabled={!busy} onPress={connect} />
-                  )}
-                  {session && (
-                    <>
-                      <Text selectable style={ui.detail}>{session.address}</Text>
-                      {!token && (
-                        <SeekerConnectButton
-                          variant="sign-in"
-                          theme="dark"
-                          style={styles.seeker}
-                          enabled={!busy && seeker === 'available'}
-                          onPress={() => run(() => signIn(session), 'Waiting for Seeker Wallet signature…')}
-                        />
-                      )}
-                      <Action label="Disconnect" disabled={busy} onPress={() => run(disconnect, 'Disconnecting…')} />
-                    </>
-                  )}
+                  {session && <Text selectable style={ui.detail}>{session.address}</Text>}
+                  {walletEntry}
+                  {session && <Action label="Disconnect" disabled={busy} onPress={() => run(disconnect, 'Disconnecting…')} />}
                 </View>
               )}
 
@@ -430,7 +456,21 @@ export default function App() {
             <View style={styles.attribution}><Attribution source={market.source} /></View>
           ) : undefined}
         />
-        <BottomTabs active={tab} busy={busy} onSelect={selectTab} />
+        {selectedStock && (
+          <TradeBar disabled={busy} onTrade={side => {
+            setActionError('');
+            setTradeSide(side);
+          }} />
+        )}
+        {!selectedMint && <BottomTabs active={tab} busy={busy} onSelect={selectTab} />}
+        {selectedStock && tradeSide && (
+          <TradeSheet side={tradeSide} ticker={selectedStock.ticker} disabled={busy} onClose={closeTrade}>
+            {(actionError || pending) && <Message error={Boolean(actionError)}>{actionError || pending}</Message>}
+            {session && token ? (
+              <Trade stock={selectedStock} side={tradeSide} session={session} token={token} pending={busy} run={run} />
+            ) : <View style={ui.section}>{walletEntry}</View>}
+          </TradeSheet>
+        )}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -438,7 +478,10 @@ export default function App() {
 
 const styles = StyleSheet.create({
   sections: { gap: 12, marginBottom: 8 },
-  back: { alignSelf: 'flex-start' },
+  detailHeader: { ...ui.row, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 },
+  back: { height: 44, width: 44, borderRadius: 13, backgroundColor: colors.panel, justifyContent: 'center', alignItems: 'center' },
+  chevron: { width: 10, height: 10, marginLeft: 4, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: colors.text, transform: [{ rotate: '45deg' }] },
+  ticker: { color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
   seeker: { height: 56 },
   status: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.panel },
   tile: { width: '50%', marginBottom: 8 },

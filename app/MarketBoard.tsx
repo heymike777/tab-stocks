@@ -1,14 +1,20 @@
 import { memo, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { MarketSnapshot, Stock } from './api';
 import { Attribution, colors, ui, usd } from './interface';
+import { Popup } from './Popup';
 
 const categories = ['All', 'Stocks', 'ETFs'] as const;
+const providers = ['xStocks', 'Ondo Finance', 'Securitize', 'Backpack Securities'] as const;
+const allProviders = 'All providers';
 export type MarketCategory = typeof categories[number];
+export type MarketProvider = typeof providers[number];
 
-export function filterStocks(stocks: Stock[], query: string, category: MarketCategory) {
+export function filterStocks(stocks: Stock[], query: string, category: MarketCategory, provider?: MarketProvider) {
   const term = query.trim().toLowerCase();
+  const issuer = provider?.toLowerCase();
   return stocks.filter(stock => {
+    if (issuer && stock.issuer?.trim().toLowerCase() !== issuer) return false;
     const type = stock.assetType?.toLowerCase();
     if (category === 'Stocks' && type !== 'stock') return false;
     if (category === 'ETFs' && type !== 'etf') return false;
@@ -19,13 +25,15 @@ export function filterStocks(stocks: Stock[], query: string, category: MarketCat
 const updatedTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const shortUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
-export function BoardHeader({ snapshot, query, category, count, onSearch, onCategory }: {
+export function BoardHeader({ snapshot, query, category, provider, count, onSearch, onCategory, onProvider }: {
   snapshot?: MarketSnapshot;
   query: string;
   category: MarketCategory;
+  provider?: MarketProvider;
   count: number;
   onSearch: (text: string) => void;
   onCategory: (category: MarketCategory) => void;
+  onProvider: (provider?: MarketProvider) => void;
 }) {
   const timestamp = snapshot ? new Date(snapshot.fetchedAt) : null;
   const updated = timestamp && Number.isFinite(timestamp.getTime());
@@ -77,6 +85,7 @@ export function BoardHeader({ snapshot, query, category, count, onSearch, onCate
           <Pressable
             key={item}
             accessibilityRole="tab"
+            accessibilityLabel={item === 'All' ? 'All asset types' : item + ' only'}
             accessibilityState={{ selected: item === category }}
             onPress={() => onCategory(item)}
             style={[styles.category, item === category && styles.categorySelected]}
@@ -85,13 +94,78 @@ export function BoardHeader({ snapshot, query, category, count, onSearch, onCate
           </Pressable>
         ))}
       </View>
-      {snapshot && (
-        <View style={ui.between}>
-          <Text style={styles.gridLabel}>{count} {count === 1 ? 'instrument' : 'instruments'}</Text>
-          <Text style={styles.gridLabel}>7D chart · 24H change</Text>
-        </View>
-      )}
+      <View style={ui.between}>
+        <ProviderFilter provider={provider} onChange={onProvider} />
+        {snapshot && (
+          <View style={styles.gridSummary}>
+            <Text style={[styles.gridLabel, styles.instrumentCount]}>{count} {count === 1 ? 'instrument' : 'instruments'}</Text>
+            <Text style={styles.gridLabel}>7D chart · 24H change</Text>
+          </View>
+        )}
+      </View>
     </View>
+  );
+}
+
+function ProviderFilter({ provider, onChange }: { provider?: MarketProvider; onChange: (provider?: MarketProvider) => void }) {
+  const [open, setOpen] = useState(false);
+  const current = provider ?? allProviders;
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Filter by provider"
+        accessibilityValue={{ text: current }}
+        accessibilityState={{ expanded: open }}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
+        style={[styles.category, styles.providerTrigger, provider && styles.categorySelected]}
+      >
+        <Text style={[styles.categoryLabel, styles.providerLabel, provider && styles.categoryLabelSelected]}>{current}</Text>
+        <View style={[styles.providerChevron, provider && styles.selectedChevron]} />
+      </Pressable>
+      {open && (
+        <Popup onClose={() => setOpen(false)} panelStyle={styles.providerPopup}>
+          {dismiss => (
+            <ScrollView bounces={false} contentContainerStyle={styles.providerContent}>
+              <View style={ui.between}>
+                <Text accessibilityRole="header" style={ui.heading}>Stock providers</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close providers" onPress={dismiss} style={styles.clear}>
+                  <Text style={styles.clearGlyph}>×</Text>
+                </Pressable>
+              </View>
+              <View accessibilityRole="radiogroup" style={styles.providerOptions}>
+                {[undefined, ...providers].map(item => {
+                  const label = item ?? allProviders;
+                  const checked = item === provider;
+                  return (
+                    <Pressable
+                      key={label}
+                      accessibilityRole="radio"
+                      accessibilityLabel={label}
+                      accessibilityState={{ checked }}
+                      onPress={() => {
+                        onChange(item);
+                        dismiss();
+                      }}
+                      style={({ pressed }) => [styles.providerOption, (pressed || checked) && styles.providerOptionSelected]}
+                    >
+                      <Text style={[ui.label, styles.providerLabel, checked && styles.categoryLabelSelected]}>{label}</Text>
+                      <View style={[styles.providerRadio, checked && styles.providerRadioSelected]}>
+                        {checked && <View style={styles.providerDot} />}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          )}
+        </Popup>
+      )}
+    </>
   );
 }
 
@@ -226,7 +300,21 @@ const styles = StyleSheet.create({
   categorySelected: { backgroundColor: '#213b33', borderColor: '#365a4d' },
   categoryLabel: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   categoryLabelSelected: { color: colors.green },
+  providerTrigger: { flexDirection: 'row', flexShrink: 1, gap: 9, paddingHorizontal: 12, paddingVertical: 6 },
+  providerLabel: { flexShrink: 1 },
+  providerChevron: { width: 7, height: 7, marginBottom: 3, borderBottomWidth: 1.5, borderRightWidth: 1.5, borderColor: colors.muted, transform: [{ rotate: '45deg' }] },
+  selectedChevron: { borderColor: colors.green },
+  gridSummary: { flexShrink: 1, alignItems: 'flex-end', gap: 2 },
   gridLabel: { color: colors.muted, fontSize: 12 },
+  instrumentCount: { color: colors.text, fontWeight: '700' },
+  providerPopup: { width: '92%', maxWidth: 380, maxHeight: '85%', alignSelf: 'center', backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
+  providerContent: { gap: 10, padding: 14 },
+  providerOptions: { gap: 4 },
+  providerOption: { ...ui.between, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 11 },
+  providerOptionSelected: { backgroundColor: '#213b33' },
+  providerRadio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
+  providerRadioSelected: { borderColor: colors.green },
+  providerDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green },
   card: {
     minHeight: 126, backgroundColor: colors.panel, borderRadius: 16,
     borderWidth: 1, borderColor: '#293842', padding: 10, gap: 8,
