@@ -41,14 +41,14 @@ export function BoardHeader({ snapshot, query, category, provider, count, onSear
   return (
     <View style={styles.header}>
       <View style={ui.between}>
-        <View style={styles.brand} accessibilityLabel="TabStocks">
-          <View style={styles.brandMark} accessible={false}>
-            <View style={[styles.brandBar, styles.markShort]} />
-            <View style={[styles.brandBar, styles.markTall]} />
-            <View style={styles.brandBar} />
-          </View>
-          <Text style={styles.brandText}>TabStocks</Text>
-        </View>
+        <Image
+          source={require('./assets/tabstocks-logo.png')}
+          style={styles.brand}
+          resizeMode="contain"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel="TabStocks"
+        />
         {updated && snapshot ? (
           <View style={styles.timestamp}>
             <Attribution source={snapshot.source} compact />
@@ -265,15 +265,7 @@ function Sparkline({ prices }: { prices?: number[] | null }) {
 
 const styles = StyleSheet.create({
   header: { gap: 12, marginBottom: 12 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  brandMark: {
-    width: 23, height: 23, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'center', gap: 2, borderRadius: 7, backgroundColor: '#203b34',
-  },
-  brandBar: { width: 2, height: 9, backgroundColor: colors.green, borderRadius: 1 },
-  markShort: { height: 6, marginTop: 3 },
-  markTall: { height: 13, marginBottom: 2 },
-  brandText: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  brand: { width: 116, height: 23, flexShrink: 0 },
   timestamp: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', flexShrink: 1, gap: 6 },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.green },
   statusStale: { backgroundColor: '#dfa96a' },

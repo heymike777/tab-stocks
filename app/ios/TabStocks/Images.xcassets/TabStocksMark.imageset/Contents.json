@@ -1,0 +1,11 @@
+{
+  "images" : [
+    { "filename" : "TabStocksMark.png", "idiom" : "universal", "scale" : "1x" },
+    { "filename" : "TabStocksMark@2x.png", "idiom" : "universal", "scale" : "2x" },
+    { "filename" : "TabStocksMark@3x.png", "idiom" : "universal", "scale" : "3x" }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

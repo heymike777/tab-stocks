@@ -1,0 +1,7 @@
+<resources>
+    <style name="AppTheme" parent="AppTheme.Base">
+        <item name="android:windowBackground">@color/tabstocks_icon_background</item>
+        <item name="android:windowSplashScreenBackground">@color/tabstocks_icon_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tabstocks_splash_icon</item>
+    </style>
+</resources>

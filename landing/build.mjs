@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { guides, hubs } from './guides.mjs';
 
 const origin = 'https://tabstocks.app';
+const socialImage = `${origin}/assets/tabstocks-social.png`;
 const source = import.meta.dirname;
 const output = join(source, 'dist');
 const legalPages = [
@@ -27,7 +28,7 @@ function link(slug, current, label = pages.get(slug).label ?? pages.get(slug).ti
 }
 
 function wordmark() {
-  return '<a class="wordmark" href="/" aria-label="TabStocks home">Tab<span>Stocks</span></a>';
+  return '<a class="wordmark" href="/" aria-label="TabStocks home"><img src="/assets/tabstocks-logo.svg" width="649" height="128" alt=""></a>';
 }
 
 function header(current) {
@@ -81,14 +82,21 @@ function renderPage({ slug = '', title, description, body, structuredData, home 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="${escape(description)}">
-  <meta name="theme-color" content="#101418">
+  <meta name="theme-color" content="#000000">
   <link rel="canonical" href="${canonical}">
+  <link rel="icon" href="/assets/tabstocks-icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/tabstocks-icon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/assets/tabstocks-icon.png" sizes="180x180">
   <meta property="og:type" content="${slug && structuredData ? 'article' : 'website'}">
   <meta property="og:site_name" content="TabStocks">
   <meta property="og:url" content="${canonical}">
   <meta property="og:title" content="${escape(titleTag)}">
   <meta property="og:description" content="${escape(description)}">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="${socialImage}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TabStocks wordmark and white bull on a black background">
+  <meta name="twitter:card" content="summary_large_image">
   <title>${escape(titleTag)}</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/navigation.js" defer></script>

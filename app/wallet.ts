@@ -17,7 +17,7 @@ import {
 import { Platform } from 'react-native';
 
 const chain = 'solana:mainnet';
-const identity = { name: 'TabStocks', uri: 'https://tabstocks.app' };
+const identity = { name: 'TabStocks', uri: 'https://tabstocks.app', icon: 'assets/tabstocks-icon.png' };
 
 export type WalletSession = { address: Address };
 

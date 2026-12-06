@@ -98,6 +98,7 @@ a { color: inherit; }
   position: relative;
   z-index: 2;
   border-bottom: 1px solid var(--color-line);
+  background: #000;
 }
 
 .header-inner, .site-nav {
@@ -112,14 +113,13 @@ a { color: inherit; }
 }
 
 .wordmark {
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -.035em;
-  white-space: nowrap;
-  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  flex-shrink: 0;
 }
 
-.wordmark span { color: var(--color-accent); }
+.wordmark img { width: 8.5rem; height: auto; }
 .site-nav { gap: .25rem clamp(.75rem, 2vw, 1.75rem); }
 .nav-group { position: relative; }
 
@@ -323,7 +323,7 @@ a { color: inherit; }
 .release-notes div { padding-block: 1.125rem; border-bottom: 1px solid var(--color-line); }
 .release-notes dt { color: var(--color-ink); font-size: 1rem; font-weight: 700; }
 .release-notes dd { max-width: 56ch; margin: .375rem 0 0; color: var(--color-muted); }
-.site-footer { border-top: 1px solid var(--color-line); background: var(--color-panel); }
+.site-footer { border-top: 1px solid var(--color-line); background: #000; }
 
 .footer-inner {
   display: grid;
