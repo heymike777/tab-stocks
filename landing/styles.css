@@ -1,4 +1,4 @@
-/* Hallmark · shape: Split Studio · genre: editorial · theme: Manifesto, adapted to TabStocks · draw: eaa1ae · hero: Stage · nav: slab · footer: colophon · imagery: Android and iPhone captures · signature: stock market screen · v2.0.0 */
+/* Hallmark · shape: Split Studio · genre: editorial · theme: Manifesto, adapted to TabStocks · draw: eaa1ae · hero: Stage · nav: slab · footer: colophon · imagery: iPhone captures · signature: stock market screen · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: S, lead with the actual Android build and use the starter catalog for asset examples */
 
 @font-face {
@@ -237,12 +237,6 @@ a { color: inherit; }
   box-shadow: .75rem 1.25rem 2.25rem var(--color-shadow);
 }
 
-.hero-preview figcaption, .feature-preview figcaption {
-  padding-top: .75rem;
-  color: var(--color-muted);
-  font-size: .875rem;
-}
-
 .market {
   padding-block: var(--section-gap);
   border-block: 1px solid var(--color-line);
@@ -340,8 +334,7 @@ a { color: inherit; }
 .alert-stage .preview-image { width: min(100%, 26rem); }
 .widget-section { padding-block: var(--section-gap); border-top: 1px solid var(--color-line); }
 .widget-layout { align-items: center; }
-.widget-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.875rem, 3vw, 2rem); }
-.widget-shots img { width: 100%; height: auto; border-radius: .75rem; }
+.widget-stage { min-height: 0; }
 .site-footer { border-top: 1px solid var(--color-line); background: #000; }
 
 .footer-inner {

@@ -194,7 +194,7 @@ await Promise.all(['assets', '.well-known', 'styles.css', 'market.js', 'navigati
 const home = await readFile(join(source, 'home.html'), 'utf8');
 await writePage({
   title: 'Trade stocks on Solana',
-  description: 'Explore tokenized U.S. stocks and ETFs, track prices, and trade onchain in TabStocks for Solana Mobile Seeker.',
+  description: 'Track tokenized U.S. stocks and ETFs in TabStocks on iPhone. Trade onchain with Seeker Wallet on Solana Mobile Seeker.',
   body: home + `<section class="guide-band" aria-labelledby="guide-band-title">
     <div class="container">
       <h2 id="guide-band-title">Explore the onchain stock market</h2>
