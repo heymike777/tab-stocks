@@ -1,7 +1,5 @@
-/* Hallmark · shape: Split Studio · genre: editorial · theme: Manifesto, adapted to TabStocks · draw: eaa1ae · hero: Stage · nav: slab · footer: colophon · imagery: Android screenshot · signature: stock market screen · v2.0.0 */
+/* Hallmark · shape: Split Studio · genre: editorial · theme: Manifesto, adapted to TabStocks · draw: eaa1ae · hero: Stage · nav: slab · footer: colophon · imagery: Android and iPhone captures · signature: stock market screen · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: S, lead with the actual Android build and use the starter catalog for asset examples */
-/* Hallmark · dismissed 77 · the requested small landing page fits the product preview, starter catalog and Android status in three sections. */
-/* Hallmark · finish review: in-thread · desktop and phone layouts, visible keyboard focus and compact section copy verified. */
 
 @font-face {
   font-family: "Barlow Condensed";
@@ -220,6 +218,8 @@ a { color: inherit; }
 
 .primary-link:hover { background: var(--color-accent-hover); }
 .primary-link:active { transform: translateY(1px); }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-top: 1.75rem; }
+.hero-actions .primary-link, .hero-actions .text-link { margin-top: 0; }
 
 .preview-stage {
   display: grid;
@@ -237,7 +237,7 @@ a { color: inherit; }
   box-shadow: .75rem 1.25rem 2.25rem var(--color-shadow);
 }
 
-.hero-preview figcaption {
+.hero-preview figcaption, .feature-preview figcaption {
   padding-top: .75rem;
   color: var(--color-muted);
   font-size: .875rem;
@@ -318,11 +318,24 @@ a { color: inherit; }
 .asset-table tbody th { font-weight: 600; }
 .asset-table td { color: var(--color-muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .asset-table td:nth-child(2) { color: var(--color-accent); font-weight: 600; }
-.release { padding-block: var(--section-gap); }
-.release-notes { margin: 0; border-top: 1px solid var(--color-line); }
+.release {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  grid-template-areas: 'capture copy';
+  align-items: center;
+  padding-block: var(--section-gap);
+  border-top: 1px solid var(--color-line);
+}
+.release .section-heading { grid-area: copy; }
+.release .feature-preview { grid-area: capture; }
+.release-notes { margin: 2rem 0 0; border-top: 1px solid var(--color-line); }
 .release-notes div { padding-block: 1.125rem; border-bottom: 1px solid var(--color-line); }
 .release-notes dt { color: var(--color-ink); font-size: 1rem; font-weight: 700; }
 .release-notes dd { max-width: 56ch; margin: .375rem 0 0; color: var(--color-muted); }
+.detail-stage { border-color: var(--color-line); background: var(--color-panel); }
+.widget-section { padding-block: var(--section-gap); border-top: 1px solid var(--color-line); }
+.widget-layout { align-items: center; }
+.widget-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.875rem, 3vw, 2rem); }
+.widget-shots img { width: 100%; height: auto; border-radius: .75rem; }
 .site-footer { border-top: 1px solid var(--color-line); background: #000; }
 
 .footer-inner {
@@ -423,6 +436,7 @@ a { color: inherit; }
   .site-nav > a, .nav-group summary { display: flex; justify-content: space-between; }
   .nav-panel { position: static; min-width: 0; }
   .section-grid { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  .release { grid-template-areas: 'copy' 'capture'; }
   .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guide-list a { grid-template-columns: minmax(0, 1fr); padding-inline: 0; }
   .reading-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'contents' 'copy'; }

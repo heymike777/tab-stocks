@@ -2,16 +2,61 @@
         <div>
           <h1 id="hero-title">Trade stocks<br>on Solana.</h1>
           <p>Follow tokenized U.S. stocks and ETFs. Trade onchain with your wallet.</p>
-          <a class="primary-link" href="#markets">Explore stocks &amp; ETFs</a>
+          <div class="hero-actions">
+            <a class="primary-link" href="#markets">Explore stocks &amp; ETFs</a>
+            <a class="text-link" href="#android">See the app</a>
+          </div>
         </div>
         <figure class="hero-preview" data-slot="android-markets" data-kind="product">
           <div class="preview-stage">
-            <img class="preview-image" src="/assets/markets-preview.webp" width="1004" height="1450" alt="TabStocks market screen showing six stock and ETF tokens with their prices and 24-hour changes" fetchpriority="high">
+            <img class="preview-image" src="/assets/markets-preview.webp" width="800" height="1322" alt="TabStocks Stocks screen with a two-column grid of stock and ETF tokens, prices, and mini charts" fetchpriority="high">
           </div>
-          <figcaption>Market snapshot from the Android app</figcaption>
+          <figcaption>Stocks screen on Android</figcaption>
         </figure>
       </section>
 
+      <section id="android" class="container section-grid release" aria-labelledby="android-title">
+        <div class="section-heading">
+          <h2 id="android-title">From chart<br>to trade.</h2>
+          <p>Open Tesla’s TSLAx listing to see its price, 24-hour change, and candlestick chart.</p>
+          <dl class="release-notes">
+            <div>
+              <dt>Track your stocks</dt>
+              <dd>Switch chart intervals and save your favorite assets to a watchlist.</dd>
+            </div>
+            <div>
+              <dt>Trade with Seeker Wallet</dt>
+              <dd>Review a Jupiter quote and sign in Seeker Wallet to submit your swap on Solana.</dd>
+            </div>
+          </dl>
+          <a class="text-link" href="/solana-seeker/">TabStocks on Seeker</a>
+        </div>
+        <figure class="feature-preview" data-kind="product">
+          <div class="preview-stage detail-stage">
+            <img class="preview-image" src="/assets/tesla-stock-preview.webp" width="800" height="1460" alt="Tesla xStock detail in TabStocks showing its TSLAx price and one-hour candlestick chart" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Tesla xStock detail on Android</figcaption>
+        </figure>
+      </section>
+
+      <section id="widgets" class="widget-section" aria-labelledby="widgets-title">
+        <div class="container section-grid widget-layout">
+          <div class="section-heading">
+            <h2 id="widgets-title">Stocks at<br>a glance.</h2>
+            <p>Pin a stock to your home screen to see its latest available price and seven-day chart. Tap the widget to open that stock in TabStocks.</p>
+          </div>
+          <div class="widget-shots">
+            <figure class="feature-preview" data-kind="product">
+              <img src="/assets/android-widget-preview.webp" width="550" height="600" alt="TabStocks home screen widget on Android showing the Tesla token price and seven-day chart" loading="lazy" decoding="async">
+              <figcaption>Tesla widget on Android</figcaption>
+            </figure>
+            <figure class="feature-preview" data-kind="product">
+              <img src="/assets/ios-widget-preview.webp" width="550" height="600" alt="TabStocks home screen widget on iPhone showing the Apple token price and seven-day chart" loading="lazy" decoding="async">
+              <figcaption>Apple widget on iPhone</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
       <section id="markets" class="market" aria-labelledby="market-title">
         <div class="container section-grid">
           <div class="section-heading">
@@ -40,22 +85,4 @@
             <p class="sr-only" role="status" id="filter-status"></p>
           </div>
         </div>
-      </section>
-
-      <section id="android" class="container section-grid release" aria-labelledby="android-title">
-        <div class="section-heading">
-          <h2 id="android-title">From chart<br>to trade.</h2>
-          <p>Built for Solana Mobile Seeker.</p>
-          <a class="text-link" href="/solana-seeker/">TabStocks on Seeker</a>
-        </div>
-        <dl class="release-notes">
-          <div>
-            <dt>Track your stocks</dt>
-            <dd>Read candlestick charts, save stocks to your watchlist, and set price alerts.</dd>
-          </div>
-          <div>
-            <dt>Buy and sell onchain</dt>
-            <dd>Review your swap quote, sign in Seeker Wallet, and submit the trade to Solana via Jupiter.</dd>
-          </div>
-        </dl>
       </section>
