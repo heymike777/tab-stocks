@@ -230,6 +230,55 @@ a { color: inherit; }
   background: linear-gradient(145deg, var(--color-stage-light), var(--color-stage));
 }
 
+.iphone-frame {
+  --screen-radius: clamp(1.75rem, 5vw, 2.45rem);
+  position: relative;
+  width: min(100%, 22rem);
+  padding: .3rem;
+  border: 1px solid #77817e;
+  border-radius: calc(var(--screen-radius) + .35rem);
+  background: linear-gradient(155deg, #4b5352, #212626 38%, #383f3d);
+  box-shadow: .75rem 1.25rem 2.25rem var(--color-shadow);
+}
+
+.iphone-frame::before, .iphone-frame::after {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: #707b77;
+  content: "";
+}
+
+.iphone-frame::before { top: 21%; left: -3px; height: 7%; }
+.iphone-frame::after { top: 26%; right: -3px; height: 9%; }
+
+.iphone-display {
+  position: relative;
+  padding: clamp(2.125rem, 4vw, 2.75rem) .25rem 1rem;
+  border: 2px solid #060809;
+  border-radius: var(--screen-radius);
+  background: #0b1116;
+}
+
+.iphone-display img { width: 100%; height: auto; }
+
+.iphone-display::before, .iphone-display::after {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  content: "";
+}
+
+.iphone-display::before {
+  top: .55rem;
+  width: 28%;
+  height: clamp(.85rem, 2vw, 1.25rem);
+  background: radial-gradient(circle at 84% 50%, #1c2531 0, #0d1117 3px, #050607 5px);
+}
+
+.iphone-display::after { bottom: .45rem; width: 33%; height: 3px; background: #d3d9df; }
+
 .preview-image {
   width: min(100%, 21rem);
   height: auto;
@@ -420,13 +469,18 @@ a { color: inherit; }
 .related-guides { margin-top: clamp(3rem, 7vw, 6rem); }
 
 @media (max-width: 56rem) {
-  .hero { display: block; min-height: auto; }
+  .hero { display: block; min-height: auto; padding-block-start: clamp(2rem, 6vw, 3rem); }
   .hero h1 { font-size: clamp(4.5rem, 12vw, 7.5rem); }
-  .hero-preview { margin-top: 2.5rem; }
+  .hero-preview { margin-top: 1.75rem; }
   .preview-stage { min-height: auto; padding: clamp(1.75rem, 7vw, 4.5rem); }
+  .hero-preview .preview-stage { padding: clamp(1.125rem, 4vw, 2.5rem); }
 }
 
 @media (max-width: 44rem) {
+  .hero h1 { font-size: clamp(3.25rem, 14vw, 5rem); }
+  .hero p { margin-top: 1rem; }
+  .hero-actions { margin-top: 1.25rem; column-gap: .75rem; }
+  .hero-actions .primary-link { padding-inline: .875rem; font-size: .875rem; }
   .header-inner { flex-wrap: wrap; gap: 0 1rem; padding-block: .45rem; }
   .header-action { display: none; }
   .nav-ready .mobile-nav-button { display: inline-flex; }
