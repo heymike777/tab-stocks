@@ -1,6 +1,7 @@
 import express from 'express';
 import { FieldValue } from '@google-cloud/firestore';
 import { z } from 'zod';
+import { alertOwner } from './alert-auth.js';
 import { analyst, database, HttpError, sendPush } from './services.js';
 import { candles, intervals, markets, stock, stockDecimals } from './market.js';
 import { challenge, hash, issueToken, readToken, session, verifyChallenge, walletAddress } from './wallet.js';
@@ -54,28 +55,27 @@ app.put('/v1/watchlist', async (req, res) => {
   await database().doc('watchlists/' + wallet).set({ mints });
   res.json({ mints });
 });
-
 const deviceToken = z.string().min(20).max(512).regex(/^[A-Za-z0-9_:=-]+$/);
 app.put('/v1/devices', async (req, res) => {
-  const wallet = await session(req.get('Authorization'));
+  const owner = await alertOwner(req.get('Authorization'));
   const token = deviceToken.parse(req.body?.token);
   const devices = database().collection('devices');
   const ref = devices.doc(hash(token));
   await database().runTransaction(async tx => {
-    const candidates = await tx.get(devices.where('wallet', '==', wallet).limit(6));
+    const candidates = await tx.get(devices.where('wallet', '==', owner).limit(6));
     if (candidates.size >= 5 && !candidates.docs.some(item => item.id === ref.id)) {
       throw new HttpError(409, 'Device limit reached');
     }
-    tx.set(ref, { token, wallet, updatedAt: Date.now() });
+    tx.set(ref, { token, wallet: owner, updatedAt: Date.now() });
   });
   res.sendStatus(204);
 });
 
 app.delete('/v1/devices', async (req, res) => {
-  const wallet = await session(req.get('Authorization'));
+  const owner = await alertOwner(req.get('Authorization'));
   const ref = database().doc('devices/' + hash(deviceToken.parse(req.body?.token)));
   await database().runTransaction(async tx => {
-    if ((await tx.get(ref)).get('wallet') === wallet) tx.delete(ref);
+    if ((await tx.get(ref)).get('wallet') === owner) tx.delete(ref);
   });
   res.sendStatus(204);
 });
@@ -85,21 +85,21 @@ const alertInput = z.object({ mint: walletAddress, direction: z.enum(['above', '
 type Alert = z.infer<typeof alertInput> & { wallet: string; createdAt: number; nextCheckAt?: number; triggeredAt?: number };
 
 app.get('/v1/alerts', async (req, res) => {
-  const wallet = await session(req.get('Authorization'));
-  const snapshot = await database().collection('alerts').where('wallet', '==', wallet).limit(20).get();
+  const owner = await alertOwner(req.get('Authorization'));
+  const snapshot = await database().collection('alerts').where('wallet', '==', owner).limit(20).get();
   res.json({ alerts: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) });
 });
 app.post('/v1/alerts', async (req, res) => {
-  const wallet = await session(req.get('Authorization'));
+  const owner = await alertOwner(req.get('Authorization'));
   const input = alertInput.parse(req.body);
   await stock(input.mint);
   const db = database();
   const alerts = db.collection('alerts');
   const ref = alerts.doc();
   const now = Date.now();
-  const alert: Alert = { ...input, wallet, createdAt: now, nextCheckAt: now };
+  const alert: Alert = { ...input, wallet: owner, createdAt: now, nextCheckAt: now };
   await db.runTransaction(async tx => {
-    if ((await tx.get(alerts.where('wallet', '==', wallet).limit(10))).size >= 10) {
+    if ((await tx.get(alerts.where('wallet', '==', owner).limit(10))).size >= 10) {
       throw new HttpError(409, 'Alert limit reached');
     }
     tx.create(ref, alert);
@@ -107,10 +107,10 @@ app.post('/v1/alerts', async (req, res) => {
   res.status(201).json({ id: ref.id, ...alert });
 });
 app.delete('/v1/alerts/:id', async (req, res) => {
-  const wallet = await session(req.get('Authorization'));
+  const owner = await alertOwner(req.get('Authorization'));
   const ref = database().doc('alerts/' + z.string().regex(/^[A-Za-z0-9]{20}$/).parse(req.params.id));
   await database().runTransaction(async tx => {
-    if ((await tx.get(ref)).get('wallet') !== wallet) throw new HttpError(404, 'Alert not found');
+    if ((await tx.get(ref)).get('wallet') !== owner) throw new HttpError(404, 'Alert not found');
     tx.delete(ref);
   });
   res.sendStatus(204);

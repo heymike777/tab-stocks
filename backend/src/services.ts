@@ -49,6 +49,10 @@ export async function sendPush(token: string, title: string, body: string, data:
     method: 'POST',
     data: { message: { token, data, notification: { title, body },
       android: { priority: 'high', notification: { channel_id: 'alerts_high', tag: data.alertId } },
+      apns: {
+        headers: { 'apns-push-type': 'alert', 'apns-priority': '10' },
+        payload: { aps: { sound: 'default' } },
+      },
     } },
     validateStatus: () => true,
     timeout: 8000,
