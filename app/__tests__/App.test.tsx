@@ -81,12 +81,13 @@ async function closePopup(root: ReactTestInstance, label: string) {
   }
 }
 
-test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter swap', async () => {
+test('signs in with Seeker, saves a stock and swaps only with the current Jupiter quote', async () => {
   jest.mocked(seekerAvailable).mockResolvedValue(true);
   jest.mocked(connectWallet).mockResolvedValue(session);
   jest.mocked(signWalletMessage).mockResolvedValue('detached-signature');
   jest.mocked(signWalletTransaction).mockResolvedValue('signed-transaction');
   const calls = jest.fn(async (_url: string, _options: RequestInit) => ({ ok: true, status: 200, json: async () => ({}) }));
+  let releaseOldQuote: (() => void) | undefined;
   calls.mockImplementation(async (url, options) => {
     const path = url.slice(base.length);
     let response: object;
@@ -109,9 +110,12 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
       response = { mint, decimals: 8 };
     } else if (path === '/v1/swap/order') {
       const { inputMint, outputMint, amount } = JSON.parse(String(options.body));
+      if (amount === '10600000') {
+        await new Promise<void>(resolve => { releaseOldQuote = resolve; });
+      }
       response = {
         transaction: 'unsigned-transaction', orderToken: 'reviewed-order', inputMint,
-        outputMint, taker: wallet, inAmount: amount, outAmount: '10000000',
+        outputMint, taker: wallet, inAmount: amount, outAmount: amount === '10600000' ? '19000000' : '10000000',
         otherAmountThreshold: '9900000', swapMode: 'ExactIn',
         signatureFeeLamports: 5000, signatureFeePayer: wallet,
       };
@@ -155,6 +159,12 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
       headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
     }));
     expect(action(root, 'Remove from watchlist')).toBeDefined();
+    jest.useFakeTimers();
+    const advance = async (ms: number) => {
+      await ReactTestRenderer.act(async () => { jest.advanceTimersByTime(ms); });
+    };
+    const swap = () => root.findAllByType(Action).find(node => node.props.label === 'Swap')!;
+    const hasText = (content: string) => root.findAllByType(Text).some(node => node.props.children === content);
     await ReactTestRenderer.act(async () => { press(root, 'Sell')(); });
     expect(swapAmount(root, 'NVDAx')).toBe('0');
     expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/order', expect.anything());
@@ -162,11 +172,13 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
     expect(swapAmount(root, 'NVDAx')).toBe('0.5');
     await ReactTestRenderer.act(async () => { press(root, 'SOL')(); });
     expect(swapAmount(root, 'NVDAx')).toBe('0.5');
-    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
+    await advance(500);
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
       body: JSON.stringify({ inputMint: mint, outputMint: solMint, amount: '50000000' }),
     }));
-    await closePopup(root, 'Close trade');
+    await ReactTestRenderer.act(async () => { press(root, 'Close trade')(); });
+    await advance(250);
+    expect(root.findAllByType(Modal)).toHaveLength(0);
     await ReactTestRenderer.act(async () => { press(root, 'Buy')(); });
     const balanceLabels = root.findAll(node => node.props.accessibilityRole === 'radio').map(node => node.props.accessibilityValue.text);
     expect(balanceLabels).toEqual(expect.arrayContaining(['50 USDC available', '2.5 SOL available']));
@@ -174,28 +186,47 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
       await ReactTestRenderer.act(async () => { press(root, key)(); });
     }
     expect(swapAmount(root, 'USDC')).toBe('10.5');
-    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
+    expect(swap().props.disabled).toBe(true);
+    await advance(499);
+    expect(calls.mock.calls.filter(([url]) => url.endsWith('/v1/swap/order'))).toHaveLength(1);
+    await advance(1);
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
       body: JSON.stringify({ inputMint: usdc, outputMint: mint, amount: '10500000' }),
     }));
+    expect(swap().props.disabled).toBe(false);
     expect(signWalletTransaction).not.toHaveBeenCalled();
     expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/execute', expect.anything());
+    await ReactTestRenderer.act(async () => { press(root, 'Delete digit')(); });
+    await ReactTestRenderer.act(async () => { press(root, '6')(); });
+    expect(swapAmount(root, 'USDC')).toBe('10.6');
+    expect(swap().props.disabled).toBe(true);
+    await advance(500);
+    expect(releaseOldQuote).toBeDefined();
     await ReactTestRenderer.act(async () => { press(root, 'SOL')(); });
     expect(swapAmount(root, 'SOL')).toBe('0');
-    expect(root.findAllByType(Action).some(node => node.props.label === 'Sign and submit swap')).toBe(false);
+    expect(swap().props.disabled).toBe(true);
     for (const key of ['2', 'Decimal point', '5']) {
       await ReactTestRenderer.act(async () => { press(root, key)(); });
     }
-    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
-    expect(root.findAllByType(Text).some(node => node.props.children === 'Lower the amount to leave enough SOL for fees.')).toBe(true);
-    expect(root.findAllByType(Action).some(node => node.props.label === 'Sign and submit swap')).toBe(false);
+    await advance(500);
+    expect(hasText('Lower the amount to leave enough SOL for fees.')).toBe(true);
+    expect(swap().props.disabled).toBe(true);
     await ReactTestRenderer.act(async () => { press(root, 'MAX')(); });
     expect(swapAmount(root, 'SOL')).toBe('2.495');
-    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
+    await advance(500);
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
       body: JSON.stringify({ inputMint: solMint, outputMint: mint, amount: '2495000000' }),
     }));
-    await ReactTestRenderer.act(async () => { action(root, 'Sign and submit swap')(); });
+    expect(swap().props.disabled).toBe(false);
+    await ReactTestRenderer.act(async () => { releaseOldQuote!(); });
+    expect(hasText('0.1')).toBe(true);
+    expect(hasText('0.19')).toBe(false);
+    expect(swap().props.disabled).toBe(false);
+    await advance(110000);
+    expect(swap().props.disabled).toBe(true);
+    await advance(500);
+    expect(swap().props.disabled).toBe(false);
+    await ReactTestRenderer.act(async () => { action(root, 'Swap')(); });
     expect(signWalletTransaction).toHaveBeenCalledWith(session, 'unsigned-transaction');
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/execute', expect.objectContaining({
       body: JSON.stringify({ orderToken: 'reviewed-order', signedTransaction: 'signed-transaction' }),
@@ -203,6 +234,7 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
     }));
   } finally {
     await ReactTestRenderer.act(async () => { app?.unmount(); });
+    jest.useRealTimers();
     platform.restore();
     global.fetch = savedFetch;
   }

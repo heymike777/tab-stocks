@@ -472,7 +472,7 @@ export default function App() {
             {session && token ? (
               <Trade key={session.address + selectedStock.mint + tradeSide}
                 stock={selectedStock} side={tradeSide} session={session} token={token} pending={busy}
-                run={run} onEdit={() => setActionError('')} />
+                run={run} onEdit={() => setActionError('')} onSessionExpired={requireSignIn} />
             ) : <View style={ui.section}>{walletEntry}</View>}
           </TradeSheet>
         )}

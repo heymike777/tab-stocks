@@ -8,14 +8,16 @@ export class ApiError extends Error {
   }
 }
 
-type RequestConfig = { method?: string; token?: string; body?: object; timeout?: number; retryTransport?: boolean };
+type RequestConfig = {
+  method?: string; token?: string; body?: object; timeout?: number; retryTransport?: boolean; signal?: AbortSignal;
+};
 
 async function request<T>(path: string, config: RequestConfig = {}): Promise<T> {
   try {
     return await fetchJson<T>(path, config);
   } catch (error) {
     const retry = config.retryTransport ?? !config.method;
-    if (!retry || !(error instanceof ApiError) || error.status !== 0) throw error;
+    if (!retry || config.signal?.aborted || !(error instanceof ApiError) || error.status !== 0) throw error;
     // The Android process can lose its pooled connection when the wallet closes.
     await new Promise<void>(resolve => setTimeout(resolve, 600));
     return fetchJson<T>(path, config);
@@ -24,6 +26,9 @@ async function request<T>(path: string, config: RequestConfig = {}): Promise<T> 
 
 async function fetchJson<T>(path: string, config: RequestConfig): Promise<T> {
   const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (config.signal?.aborted) throw new ApiError(0, 'Request canceled.');
+  config.signal?.addEventListener('abort', abort);
   const timer = setTimeout(() => controller.abort(), config.timeout ?? 15000);
   try {
     const response = await fetch(baseUrl + path, {
@@ -46,10 +51,12 @@ async function fetchJson<T>(path: string, config: RequestConfig): Promise<T> {
     return result as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
+    if (config.signal?.aborted) throw new ApiError(0, 'Request canceled.');
     if (controller.signal.aborted) throw new ApiError(0, 'The request timed out.');
     throw new ApiError(0, 'Could not reach TabStocks. Check your connection.');
   } finally {
     clearTimeout(timer);
+    config.signal?.removeEventListener('abort', abort);
   }
 }
 
@@ -110,7 +117,8 @@ const stockPath = (mint: string) => '/v1/stocks/' + encodeURIComponent(mint);
 export const api = {
   markets: () => request<MarketSnapshot>('/v1/stocks'),
   chart: (mint: string, interval: Interval) => request<Chart>(stockPath(mint) + '/chart?interval=' + interval),
-  metadata: (mint: string) => request<{ mint: string; decimals: number }>(stockPath(mint)),
+  metadata: (mint: string, signal?: AbortSignal) =>
+    request<{ mint: string; decimals: number }>(stockPath(mint), { signal }),
   challenge: (wallet: string) => request<{ challenge: string; message: string }>(
     '/v1/auth/challenge', { method: 'POST', body: { wallet }, retryTransport: true },
   ),
@@ -131,8 +139,8 @@ export const api = {
   device: (token: string, device: string, method: 'PUT' | 'DELETE') => request<void>(
     '/v1/devices', { method, token, body: { token: device } },
   ),
-  order: (token: string, body: { inputMint: string; outputMint: string; amount: string }) =>
-    request<SwapOrder>('/v1/swap/order', { method: 'POST', body, token }),
+  order: (token: string, body: { inputMint: string; outputMint: string; amount: string }, signal?: AbortSignal) =>
+    request<SwapOrder>('/v1/swap/order', { method: 'POST', body, token, signal }),
   execute: (token: string, orderToken: string, signedTransaction: string) =>
     request<SwapResult>('/v1/swap/execute', {
       method: 'POST', token, body: { orderToken, signedTransaction }, timeout: 35000,

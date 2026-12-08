@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api, solMint, usdcMint, type Stock, type SwapOrder } from './api';
+import { api, ApiError, solMint, usdcMint, type Stock, type SwapOrder } from './api';
 import { Action, colors, Message, ui } from './interface';
 import { StockLogo } from './StockLogo';
 import { signWalletTransaction, type WalletSession } from './wallet';
 import { readWalletBalances, tokenIcons } from './walletBalances';
 
 const maxAmount = 18446744073709551615n;
+const quoteDelay = 500;
 // Leave room for fees and token-account deposits when filling a percentage of SOL.
 const solReserve = 5_000_000n;
 const settlement = { USDC: { mint: usdcMint, decimals: 6 }, SOL: { mint: solMint, decimals: 9 } };
@@ -25,9 +26,20 @@ type Quote = {
   rent: bigint;
   expires: number;
 };
+type QuoteRequest = {
+  owner: string;
+  token: string;
+  inputMint: string;
+  outputMint: string;
+  amount: bigint;
+  assetDecimals: number;
+  inputDecimals: number;
+  solBalance: bigint;
+  revision: number;
+};
+type QuoteResult = { request: QuoteRequest; quote?: Quote; error?: string; retryable?: boolean };
 const statusMessage = {
   confirmed: 'Swap confirmed.',
-  expired: 'Quote expired. Get a fresh quote.',
   uncertain: 'Check your wallet activity before requesting another swap.',
 } as const;
 
@@ -72,9 +84,41 @@ function quoteAmounts(order: SwapOrder) {
   return { expected, minimum };
 }
 
+function validateQuote(order: SwapOrder, request: QuoteRequest, outputDecimals: number): Quote {
+  if (!order.transaction || !order.orderToken) {
+    throw new Error(order.errorMessage || order.error || 'Jupiter could not build a transaction for this wallet and amount.');
+  }
+  const { amount, inputMint, outputMint, owner, solBalance } = request;
+  if (order.inputMint !== inputMint || order.outputMint !== outputMint || order.taker !== owner ||
+    order.inAmount !== amount.toString() || order.swapMode !== 'ExactIn') {
+    throw new Error('The quote does not match your requested swap.');
+  }
+  const { expected, minimum } = quoteAmounts(order);
+  const networkFee = walletFee(order.signatureFeeLamports, order.signatureFeePayer, owner) +
+    walletFee(order.prioritizationFeeLamports, order.prioritizationFeePayer, owner);
+  const rent = walletFee(order.rentFeeLamports, order.rentFeePayer, owner);
+  const payWithSol = inputMint === solMint;
+  if ((payWithSol ? amount : 0n) + networkFee + rent > solBalance) {
+    throw new Error(payWithSol ? 'Lower the amount to leave enough SOL for fees.' : 'Add SOL to cover the network fees and any account deposit.');
+  }
+  const expiry = order.expireAt ? Date.parse(order.expireAt) : NaN;
+  const latestExpiry = Date.now() + 110000;
+  const expires = Number.isFinite(expiry) ? Math.min(expiry, latestExpiry) : latestExpiry;
+  if (expires <= Date.now()) throw new ApiError(502, 'The quote expired before it could be displayed.');
+  return {
+    transaction: order.transaction,
+    orderToken: order.orderToken,
+    expected: tokenAmount(expected, outputDecimals),
+    minimum: tokenAmount(minimum, outputDecimals),
+    networkFee: order.signatureFeeLamports === undefined && order.prioritizationFeeLamports === undefined ? undefined : networkFee,
+    rent,
+    expires,
+  };
+}
+
 export type TradeSide = 'buy' | 'sell';
 
-export function Trade({ stock, side, session, token, pending, run, onEdit }: {
+export function Trade({ stock, side, session, token, pending, run, onEdit, onSessionExpired }: {
   stock: Stock;
   side: TradeSide;
   session: WalletSession;
@@ -82,10 +126,13 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
   pending: boolean;
   run: (action: () => Promise<void>, label: string) => void;
   onEdit: () => void;
+  onSessionExpired: () => void;
 }) {
   const [asset, setAsset] = useState<Settlement>('USDC');
   const [amount, setAmount] = useState('');
-  const [quote, setQuote] = useState<Quote>();
+  const [quoteResult, setQuoteResult] = useState<QuoteResult>();
+  const [quoteRevision, setQuoteRevision] = useState(0);
+  const verifiedPrecision = useRef<{ mint: string; decimals: number } | undefined>(undefined);
   const [status, setStatus] = useState<keyof typeof statusMessage>();
   const [signature, setSignature] = useState<string>();
   const [wallet, setWallet] = useState<{ USDC: bigint; SOL: bigint; stock: bigint; stockDecimals: number }>();
@@ -103,6 +150,23 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
   const available = inputBalance ?? 0n;
   const shortcutBalance = payWithSol ? (available > solReserve ? available - solReserve : 0n) : available;
   const exceedsBalance = inputBalance !== undefined && inputAmount > inputBalance;
+  const request = useMemo<QuoteRequest | undefined>(() => {
+    if (!wallet || !inputAmount || inputAmount > maxAmount || exceedsBalance || status === 'uncertain') return;
+    return {
+      owner, token, amount: inputAmount,
+      inputMint: buy ? currency.mint : stock.mint,
+      outputMint: buy ? stock.mint : currency.mint,
+      inputDecimals, assetDecimals: currency.decimals, solBalance: wallet.SOL,
+      revision: quoteRevision,
+    };
+  }, [wallet, inputAmount, exceedsBalance, status, owner, token, buy, currency, stock.mint, inputDecimals, quoteRevision]);
+  const currentQuote = request && quoteResult?.request === request ? quoteResult : undefined;
+  const quote = currentQuote?.quote;
+  const quoting = Boolean(request && !currentQuote);
+  const canSwap = Boolean(quote && quote.expires > Date.now()) && !pending;
+  const includesDeposit = Boolean(quote && quote.rent > 0n);
+  const solCost = quote && (quote.networkFee !== undefined || includesDeposit)
+    ? tokenAmount((quote.networkFee ?? 0n) + quote.rent, 9) + ' SOL' : '—';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -124,10 +188,54 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
   }, [owner, stock.mint, revision]);
 
   useEffect(() => {
+    if (!request) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const currentRequest = request;
+
+    async function loadQuote() {
+      try {
+        let meta = verifiedPrecision.current;
+        if (meta?.mint !== stock.mint) {
+          meta = await api.metadata(stock.mint, signal);
+          if (signal.aborted) return;
+          if (meta.mint !== stock.mint || !Number.isInteger(meta.decimals) || meta.decimals < 0 || meta.decimals > 255) {
+            throw new Error('Could not verify the token precision.');
+          }
+          verifiedPrecision.current = meta;
+        }
+        if (!buy && meta.decimals !== currentRequest.inputDecimals) {
+          throw new Error('Could not verify the token precision.');
+        }
+        const { inputMint, outputMint } = currentRequest;
+        const order = await api.order(currentRequest.token, {
+          inputMint, outputMint, amount: currentRequest.amount.toString(),
+        }, signal);
+        if (signal.aborted) return;
+        const validated = validateQuote(order, currentRequest, buy ? meta.decimals : currentRequest.assetDecimals);
+        setQuoteResult({ request: currentRequest, quote: validated });
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiError && error.status === 401) {
+          onSessionExpired();
+          return;
+        }
+        setQuoteResult({
+          request: currentRequest,
+          error: error instanceof Error ? error.message : 'Could not get a quote.',
+          retryable: error instanceof ApiError && (error.status === 0 || error.status === 429 || error.status >= 500),
+        });
+      }
+    }
+
+    const timer = setTimeout(loadQuote, quoteDelay);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [request, stock.mint, buy, onSessionExpired]);
+
+  useEffect(() => {
     if (!quote || pending) return;
     const timer = setTimeout(() => {
-      setQuote(undefined);
-      setStatus('expired');
+      setQuoteRevision(current => current + 1);
     }, Math.max(0, quote.expires - Date.now()));
     return () => clearTimeout(timer);
   }, [quote, pending]);
@@ -138,8 +246,7 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
     setRevision(current => current + 1);
   }
 
-  function reset() {
-    setQuote(undefined);
+  function clearFeedback() {
     setStatus(undefined);
     setSignature(undefined);
     onEdit();
@@ -147,14 +254,14 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
 
   function selectAsset(next: Settlement) {
     if (pending || asset === next) return;
-    reset();
+    clearFeedback();
     setAsset(next);
     if (buy) setAmount('');
   }
 
   function editAmount(next: string) {
-    if (pending) return;
-    reset();
+    if (pending || next === amount) return;
+    clearFeedback();
     setAmount(next);
   }
 
@@ -173,57 +280,16 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
     }
   }
 
-  async function loadQuote() {
-    if (!wallet || !inputAmount || exceedsBalance || inputAmount > maxAmount) return;
-    setStatus(undefined);
-    setSignature(undefined);
-    const meta = await api.metadata(stock.mint);
-    if (meta.mint !== stock.mint || !Number.isInteger(meta.decimals) || meta.decimals < 0 || meta.decimals > 255 ||
-      (!buy && meta.decimals !== inputDecimals)) {
-      throw new Error('Could not verify the token precision.');
-    }
-    const inputMint = buy ? currency.mint : stock.mint;
-    const outputMint = buy ? stock.mint : currency.mint;
-    const order = await api.order(token, { inputMint, outputMint, amount: inputAmount.toString() });
-    if (!order.transaction || !order.orderToken) {
-      throw new Error(order.errorMessage || order.error || 'Jupiter could not build a transaction for this wallet and amount.');
-    }
-    if (order.inputMint !== inputMint || order.outputMint !== outputMint || order.taker !== owner ||
-      order.inAmount !== inputAmount.toString() || order.swapMode !== 'ExactIn') {
-      throw new Error('The quote does not match your requested swap.');
-    }
-    const { expected, minimum } = quoteAmounts(order);
-    const outputDecimals = buy ? meta.decimals : currency.decimals;
-    const networkFee = walletFee(order.signatureFeeLamports, order.signatureFeePayer, owner) +
-      walletFee(order.prioritizationFeeLamports, order.prioritizationFeePayer, owner);
-    const rent = walletFee(order.rentFeeLamports, order.rentFeePayer, owner);
-    if ((payWithSol ? inputAmount : 0n) + networkFee + rent > wallet.SOL) {
-      throw new Error(payWithSol ? 'Lower the amount to leave enough SOL for fees.' : 'Add SOL to cover the network fees and any account deposit.');
-    }
-    const expiry = order.expireAt ? Date.parse(order.expireAt) : NaN;
-    const expires = Number.isFinite(expiry) ? Math.min(expiry, Date.now() + 110000) : Date.now() + 110000;
-    if (expires <= Date.now()) throw new Error('This quote expired. Get a fresh quote.');
-    setQuote({
-      transaction: order.transaction,
-      orderToken: order.orderToken,
-      expected: tokenAmount(expected, outputDecimals),
-      minimum: tokenAmount(minimum, outputDecimals),
-      networkFee: order.signatureFeeLamports === undefined && order.prioritizationFeeLamports === undefined ? undefined : networkFee,
-      rent,
-      expires,
-    });
-  }
-
   async function submitQuote() {
     if (!quote) return;
     if (Date.now() >= quote.expires) {
-      setQuote(undefined);
-      throw new Error('This quote expired. Get a fresh quote.');
+      setQuoteRevision(current => current + 1);
+      return;
     }
     const signedTransaction = await signWalletTransaction(session, quote.transaction);
-    setQuote(undefined);
     if (Date.now() >= quote.expires) {
-      throw new Error('The quote expired while signing. Get a fresh quote.');
+      setQuoteRevision(current => current + 1);
+      throw new Error('The quote expired while signing. Review the refreshed quote and try again.');
     }
     let result;
     try {
@@ -236,6 +302,7 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
       setSignature(result.signature);
     }
     if (result.status !== 'Success') {
+      setStatus('uncertain');
       throw new Error(result.error || 'Jupiter could not complete the swap. Check your wallet activity.');
     }
     setAmount('');
@@ -283,7 +350,7 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
               ? 'Available ' + tokenAmount(inputBalance, inputDecimals) + ' ' + inputSymbol
               : walletError ? 'Balance unavailable' : 'Checking balances…'}
           </Text>
-          {!quote && status !== 'confirmed' && <View style={styles.shortcuts}>
+          <View style={styles.shortcuts}>
             {shortcuts.map(([percent, label]) => {
               const portion = shortcutBalance * percent / 100n;
               return <Pressable key={label} accessibilityRole="button" accessibilityLabel={label}
@@ -292,39 +359,35 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
                 <Text style={styles.shortcutLabel}>{label}</Text>
               </Pressable>;
             })}
-          </View>}
-          {!quote && status !== 'confirmed' && payWithSol && inputBalance !== undefined && <Text style={styles.balance}>
+          </View>
+          {payWithSol && inputBalance !== undefined && <Text style={styles.balance}>
             {shortcutBalance > 0n ? 'Shortcuts reserve 0.005 SOL for fees' : 'Shortcuts need more SOL to leave a fee reserve'}
           </Text>}
           <View style={styles.divider} />
           <View style={styles.assetRow}>
             <View style={styles.amountGroup}>
               <Text style={styles.caption}>Estimated receive</Text>
-              <Text adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.5} style={styles.receive}>{quote?.expected ?? '—'}</Text>
+              <Text adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.5}
+                style={quoting ? styles.quoting : styles.receive}>{quote?.expected ?? (quoting ? 'Quoting…' : '—')}</Text>
             </View>
             <View style={styles.token}>
               {buy ? <StockLogo stock={stock} /> : <Coin symbol={asset} />}
               <Text style={styles.symbol}>{outputSymbol}</Text>
             </View>
           </View>
-        </View>
-        {quote ? (
           <View style={styles.review}>
-            <QuoteRow label="Minimum received" value={quote.minimum + ' ' + outputSymbol} />
-            {quote.networkFee !== undefined && <QuoteRow label="Est. network fee" value={tokenAmount(quote.networkFee, 9) + ' SOL'} />}
-            {quote.rent > 0n && <QuoteRow label="Est. account deposit" value={tokenAmount(quote.rent, 9) + ' SOL'} />}
-            <Action label="Edit swap" disabled={pending} onPress={reset} />
+            <QuoteRow label="Minimum received" value={quote ? quote.minimum + ' ' + outputSymbol : '—'} />
+            <QuoteRow label={includesDeposit ? 'Est. fees + account deposit' : 'Est. network fee'} value={solCost} />
           </View>
-        ) : status === 'confirmed' ? null : (
-          <View style={styles.keypad}>
-            {keys.map(key => <Pressable key={key} accessibilityRole="button"
-              accessibilityLabel={key === '⌫' ? 'Delete digit' : key === '.' ? 'Decimal point' : key}
-              disabled={pending} onPress={() => enterKey(key)}
-              style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
-              <Text style={[styles.digit, (key === '⌫' || key === '.') && styles.special]}>{key}</Text>
-            </Pressable>)}
-          </View>
-        )}
+        </View>
+        <View style={styles.keypad}>
+          {keys.map(key => <Pressable key={key} accessibilityRole="button"
+            accessibilityLabel={key === '⌫' ? 'Delete digit' : key === '.' ? 'Decimal point' : key}
+            disabled={pending} onPress={() => enterKey(key)}
+            style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
+            <Text style={[styles.digit, (key === '⌫' || key === '.') && styles.special]}>{key}</Text>
+          </Pressable>)}
+        </View>
         {status ? <Message>{statusMessage[status]}</Message> : null}
         {signature && <Text accessibilityRole="link" style={styles.explorer}
           onPress={() => { Linking.openURL('https://explorer.solana.com/tx/' + signature).catch(() => undefined); }}>
@@ -332,14 +395,19 @@ export function Trade({ stock, side, session, token, pending, run, onEdit }: {
         </Text>}
       </ScrollView>
       <View style={styles.footer}>
-        {quote ? (
-          <Action label="Sign and submit swap" primary disabled={pending} onPress={() => run(submitQuote, 'Waiting for wallet and Jupiter…')} />
-        ) : status === 'confirmed' ? (
-          <Action label="New swap" primary disabled={pending} onPress={reset} />
-        ) : (
-          <Action label="Get quote" primary disabled={pending || !wallet || !inputAmount || exceedsBalance}
-            onPress={() => run(loadQuote, 'Getting quote…')} />
+        {currentQuote?.error && (
+          <View style={styles.quoteError}>
+            <View style={styles.amountGroup}><Message error>{currentQuote.error}</Message></View>
+            {currentQuote.retryable && <Pressable accessibilityRole="button" accessibilityLabel="Retry quote"
+              disabled={pending}
+              onPress={() => setQuoteRevision(current => current + 1)} style={styles.retry}>
+              <Text style={styles.retryLabel}>Retry</Text>
+            </Pressable>}
+          </View>
         )}
+        <Action label="Swap" primary disabled={!canSwap} onPress={() => {
+          if (canSwap) run(submitQuote, 'Waiting for wallet and Jupiter…');
+        }} />
       </View>
     </View>
   );
@@ -350,7 +418,7 @@ function Coin({ symbol }: { symbol: Settlement }) {
 }
 
 function QuoteRow({ label, value }: { label: string; value: string }) {
-  return <View style={styles.assetRow}><Text style={styles.caption}>{label}</Text><Text style={styles.quoteValue}>{value}</Text></View>;
+  return <View style={styles.quoteRow}><Text style={styles.caption}>{label}</Text><Text style={styles.quoteValue}>{value}</Text></View>;
 }
 
 const styles = StyleSheet.create({
@@ -377,6 +445,7 @@ const styles = StyleSheet.create({
   caption: { color: colors.muted, fontSize: 13, fontWeight: '500' },
   amount: { color: colors.text, fontSize: 31, fontWeight: '700', fontVariant: ['tabular-nums'], includeFontPadding: false },
   receive: { color: colors.green, fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'], includeFontPadding: false },
+  quoting: { color: colors.muted, fontSize: 24, fontWeight: '600', includeFontPadding: false },
   token: { ...ui.row, gap: 6, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20, backgroundColor: colors.screen },
   shortcuts: { flexDirection: 'row', gap: 6 },
   shortcut: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
@@ -391,8 +460,12 @@ const styles = StyleSheet.create({
   digit: { color: colors.text, fontVariant: ['tabular-nums'], fontSize: 25, fontWeight: '600' },
   special: { color: colors.muted, fontSize: 22 },
   pressed: { opacity: 0.45 },
-  review: { paddingHorizontal: 4, gap: 3 },
-  quoteValue: { ...ui.label, flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  review: { paddingTop: 4, gap: 2 },
+  quoteRow: { ...ui.between, minHeight: 18, gap: 8 },
+  quoteValue: { ...ui.label, fontSize: 13, flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  quoteError: { ...ui.between, gap: 8 },
+  retry: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  retryLabel: { ...ui.label, color: colors.green },
   explorer: { color: colors.green, fontWeight: '600', minHeight: 44, textAlignVertical: 'center' },
-  footer: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
+  footer: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 4 },
 });

@@ -34,7 +34,7 @@ The [wallet adapter](app/wallet.ts) uses Seeker Connect on a Solana Mobile Seeke
 
 On a physical Seeker, set up Seeker Wallet, open TabStocks, tap **Connect with Seeker** and approve both the connection and the sign-in message. The domain publishes the [Digital Asset Links statement](https://tabstocks.app/.well-known/assetlinks.json) for `app.tabstocks` and the release signing certificate. [Mobile Wallet Adapter identity verification](https://solana-mobile.github.io/mobile-wallet-adapter/spec/spec.html#dapp-identity-verification)
 
-The [trade screen](app/Trade.tsx) gets a Jupiter Swap v2 quote from the backend. After reviewing the output and minimum received, tap **Sign and submit swap** to sign in Seeker Wallet and forward the signed transaction to Jupiter for submission on Solana mainnet. **Test wallet signature** attempts to sign an expired memo-only transaction for a no-broadcast check.
+The [trade screen](app/Trade.tsx) automatically updates its Jupiter Swap v2 quote after the amount or settlement token changes. Review the estimated and minimum amounts on the same screen, then tap **Swap** to confirm in Seeker Wallet. The app forwards the signed transaction to Jupiter for submission on Solana mainnet.
 
 ## Signed Android APK
 
