@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, FlatList, Platform, Pressable, RefreshControl, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, BackHandler, FlatList, Keyboard, Platform, Pressable, RefreshControl, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
-import { AlertForm, AlertList } from './AlertForm';
+import { AddAlertIcon, AlertList, StockAlertPopup } from './AlertForm';
 import { api, ApiError, type AlertInput, type MarketSnapshot, type PriceAlert, type Stock } from './api';
 import { BottomTabs, type Tab } from './BottomTabs';
-import { revokeNotificationRegistration } from './firebaseRuntime';
-import { Action, Attribution, colors, errorMessage, Message, ui } from './interface';
+import { Action, Attribution, colors, errorMessage, Message, ui, WatchlistIcon } from './interface';
 import { LegalLinks } from './LegalLinks';
 import { BoardHeader, filterStocks, type MarketCategory, type MarketProvider, StockCard } from './MarketBoard';
 import { MarketChart } from './Markets';
 import { Notifications } from './Notifications';
 import { TradeBar, TradeSheet } from './StockTrade';
 import { Trade, type TradeSide } from './Trade';
+import { useGuestAlerts } from './useGuestAlerts';
 import { connectWallet, disconnectWallet, seekerAvailable, signWalletMessage, type WalletSession } from './wallet';
 
 type SeekerAvailability = 'checking' | 'available' | 'unavailable' | 'error';
@@ -24,7 +24,8 @@ export default function App() {
   const [provider, setProvider] = useState<MarketProvider>();
   const [selectedMint, setSelectedMint] = useState<string>();
   const [tradeSide, setTradeSide] = useState<TradeSide>();
-  const [alertOpen, setAlertOpen] = useState(false);
+  const [alertStock, setAlertStock] = useState<Stock>();
+  const [guestAlertsRequested, setGuestAlertsRequested] = useState(false);
   const [market, setMarket] = useState<MarketSnapshot>();
   const [marketError, setMarketError] = useState('');
   const [marketLoading, setMarketLoading] = useState(true);
@@ -47,7 +48,10 @@ export default function App() {
   const [deviceStatus, setDeviceStatus] = useState('');
   const registeredDevice = useRef<string | undefined>(undefined);
   const deviceQueue = useRef(Promise.resolve());
-  const disconnecting = useRef(false);
+  const [alertError, setAlertError] = useState('');
+  const [alertsVersion, setAlertsVersion] = useState(0);
+  const alertGeneration = useRef(0);
+  const { token: alertToken, error: guestAlertError, retry: retryGuestAlerts } = useGuestAlerts(guestAlertsRequested);
   const selectedStock = market?.stocks.find(item => item.mint === selectedMint);
 
   useEffect(() => {
@@ -106,56 +110,65 @@ export default function App() {
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) return;
     setActionError('');
     setTradeSide(undefined);
-    setAlertOpen(false);
+    setAlertStock(undefined);
     setSelectedMint(mint);
   }, []);
 
   const requireSignIn = useCallback(() => {
     setToken(undefined);
     setWatchlist(undefined);
-    setAlerts(undefined);
     setActionError('Your session expired. Sign in again.');
   }, []);
 
   useEffect(() => {
     if (!token) return;
     let active = true;
-    Promise.allSettled([api.watchlist(token), api.alerts(token)]).then(([saved, priceAlerts]) => {
+    api.watchlist(token).then(saved => {
       if (!active) return;
-      const errors = [saved, priceAlerts].flatMap(result => result.status === 'rejected' ? [result.reason] : []);
-      if (errors.some(error => error instanceof ApiError && error.status === 401)) {
-        requireSignIn();
-        return;
-      }
-      if (saved.status === 'fulfilled') setWatchlist(saved.value.mints);
-      if (priceAlerts.status === 'fulfilled') setAlerts(priceAlerts.value.alerts);
-      setAccountError(errors.length ? errorMessage(errors[0]) : '');
+      setWatchlist(saved.mints);
+      setAccountError('');
+    }).catch(error => {
+      if (!active) return;
+      if (error instanceof ApiError && error.status === 401) requireSignIn();
+      else setAccountError(errorMessage(error));
     });
     return () => { active = false; };
   }, [token, accountVersion, requireSignIn]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!alertToken) return;
+    let active = true;
+    const generation = alertGeneration.current;
+    api.alerts(alertToken).then(result => {
+      if (!active || generation !== alertGeneration.current) return;
+      setAlerts(result.alerts);
+      setAlertError('');
+    }).catch(error => {
+      if (active && generation === alertGeneration.current) setAlertError(errorMessage(error));
+    });
+    return () => { active = false; };
+  }, [alertToken, alertsVersion]);
+
+  useEffect(() => {
+    if (!alertToken) return;
     let active = true;
     deviceQueue.current = deviceQueue.current.then(async () => {
-      if (!active || disconnecting.current) return;
+      if (!active) return;
       const previous = registeredDevice.current;
       if (deviceToken) {
         setDeviceStatus('Syncing this device…');
-        await api.device(token, deviceToken, 'PUT');
+        await api.device(alertToken, deviceToken, 'PUT');
       }
-      if (previous && previous !== deviceToken) await api.device(token, previous, 'DELETE');
+      if (previous && previous !== deviceToken) await api.device(alertToken, previous, 'DELETE');
       registeredDevice.current = deviceToken;
       if (active) setDeviceStatus(deviceToken ? 'Price alerts will be sent to this device.' : '');
-    }).catch(error => {
-      if (!active) return;
-      if (error instanceof ApiError && error.status === 401) requireSignIn();
-      else setDeviceStatus('Could not sync notifications. Retry from Alerts.');
+    }).catch(() => {
+      if (active) setDeviceStatus('Could not sync notifications. Retry from Alerts.');
     });
     return () => { active = false; };
-  }, [token, deviceToken, accountVersion, requireSignIn]);
+  }, [alertToken, deviceToken, alertsVersion]);
 
-  async function run(action: () => Promise<void>, label: string) {
+  async function run(action: () => Promise<void>, label: string, onUnauthorized?: () => void) {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(label);
@@ -163,7 +176,8 @@ export default function App() {
     try {
       await action();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401 && token) requireSignIn();
+      if (error instanceof ApiError && error.status === 401 && onUnauthorized) onUnauthorized();
+      else if (error instanceof ApiError && error.status === 401 && token) requireSignIn();
       else setActionError(errorMessage(error));
     } finally {
       inFlight.current = false;
@@ -191,29 +205,11 @@ export default function App() {
 
   async function disconnect() {
     if (!session) return;
-    disconnecting.current = true;
-    try {
-      await deviceQueue.current;
-      if (token) {
-        const devices = [...new Set([registeredDevice.current, deviceToken])];
-        for (const device of devices) {
-          if (device) await api.device(token, device, 'DELETE');
-        }
-      } else if (registeredDevice.current) {
-        await revokeNotificationRegistration();
-        setDeviceToken(undefined);
-      }
-      registeredDevice.current = undefined;
-      setDeviceStatus('');
-      setToken(undefined);
-      setWatchlist(undefined);
-      setAlerts(undefined);
-      setAccountError('');
-      setSession(undefined);
-      await disconnectWallet();
-    } finally {
-      disconnecting.current = false;
-    }
+    setToken(undefined);
+    setWatchlist(undefined);
+    setAccountError('');
+    setSession(undefined);
+    await disconnectWallet();
   }
 
   function save(mint: string) {
@@ -222,22 +218,48 @@ export default function App() {
     run(async () => { setWatchlist((await api.saveWatchlist(token, updated)).mints); }, 'Saving watchlist…');
   }
 
+  function openStockAlert(stock: Stock) {
+    if (inFlight.current) return;
+    setActionError('');
+    setGuestAlertsRequested(true);
+    setAlertStock(stock);
+  }
+
+  function closeStockAlert() {
+    Keyboard.dismiss();
+    setAlertStock(undefined);
+    setActionError('');
+  }
+
   function createAlert(input: AlertInput) {
-    if (!token || !alerts) return;
+    if (!alertToken || !alerts) return;
     run(async () => {
-      const created = await api.createAlert(token, input);
+      alertGeneration.current++;
+      const created = await api.createAlert(alertToken, input);
       setAlerts(previous => [created, ...(previous ?? [])]);
-      setTab('Alerts');
-      setSelectedMint(undefined);
-    }, 'Creating alert…');
+      closeStockAlert();
+      AccessibilityInfo.announceForAccessibility('Price alert created');
+    }, 'Creating alert…', recoverAlertSession);
   }
 
   function removeAlert(id: string) {
-    if (!token) return;
+    if (!alertToken) return;
     run(async () => {
-      await api.deleteAlert(token, id);
+      alertGeneration.current++;
+      await api.deleteAlert(alertToken, id);
       setAlerts(previous => previous?.filter(item => item.id !== id));
-    }, 'Removing alert…');
+    }, 'Removing alert…', recoverAlertSession);
+  }
+
+  function retryAlerts() {
+    setAlertError('');
+    retryGuestAlerts();
+    setAlertsVersion(value => value + 1);
+  }
+
+  function recoverAlertSession() {
+    setActionError('Your alerts session expired. Try again.');
+    retryAlerts();
   }
 
   function retryAccount() {
@@ -270,6 +292,11 @@ export default function App() {
     setSelectedMint(undefined);
     setTradeSide(undefined);
     setTab(next);
+    setAlertStock(undefined);
+    if (next === 'Alerts') {
+      setGuestAlertsRequested(true);
+      setAlertsVersion(value => value + 1);
+    }
     setActionError('');
   }
 
@@ -309,11 +336,22 @@ export default function App() {
     </>
   );
 
+  const alertProblem = guestAlertError || alertError;
+  const alertsReady = Boolean(alertToken && alerts) && !alertProblem;
+  const alertNotice = alertProblem ? (
+    <View style={ui.section}>
+      <Message error>{alertProblem}</Message>
+      <Action label="Retry alerts" onPress={retryAlerts} />
+    </View>
+  ) : !alertsReady ? <Message>Loading your alerts…</Message> : null;
+  const savedToWatchlist = Boolean(selectedMint && watchlist?.includes(selectedMint));
+  const hasActiveAlert = Boolean(alertToken && alerts?.some(alert => alert.mint === selectedMint && !alert.triggeredAt));
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={ui.screen}>
         <StatusBar barStyle="light-content" />
-        {!tradeSide && (pending || actionError) ? (
+        {!tradeSide && !alertStock && (pending || actionError) ? (
           <View style={styles.status}>
             <Message error={Boolean(actionError)}>{actionError || pending}</Message>
           </View>
@@ -335,6 +373,21 @@ export default function App() {
                 <Text numberOfLines={1} style={ui.detail}>{selectedStock.name}{selectedStock.issuer ? ' · ' + selectedStock.issuer : ''}</Text>
               )}
             </View>
+            {selectedStock && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Set price alert"
+                accessibilityHint={hasActiveAlert ? 'There is an active price alert for this stock' : undefined}
+                disabled={busy} onPress={() => openStockAlert(selectedStock)}
+                style={({ pressed }) => [styles.back, pressed && styles.headerPressed]}>
+                <AddAlertIcon color={hasActiveAlert ? colors.green : colors.muted} />
+              </Pressable>
+            )}
+            {selectedStock && token && session && (
+              <Pressable accessibilityRole="button" accessibilityLabel={savedToWatchlist ? 'Remove from watchlist' : 'Save to watchlist'}
+                accessibilityState={{ selected: savedToWatchlist, disabled: busy || !watchlist }}
+                disabled={busy || !watchlist} onPress={() => save(selectedStock.mint)} style={styles.back}>
+                <WatchlistIcon color={savedToWatchlist ? colors.green : colors.muted} size={24} filled={savedToWatchlist} />
+              </Pressable>
+            )}
           </View>
         )}
         <FlatList
@@ -392,21 +445,6 @@ export default function App() {
                 selectedStock && market ? (
                   <View key={selectedMint} style={styles.sections}>
                     <MarketChart stock={selectedStock} snapshot={market} version={marketVersion} />
-                    {token && session && (
-                      <>
-                        <View style={ui.wrap}>
-                          <Action
-                            label={watchlist?.includes(selectedStock.mint) ? 'Remove from watchlist' : 'Save to watchlist'}
-                            disabled={busy || !watchlist}
-                            onPress={() => save(selectedStock.mint)}
-                          />
-                          {alerts && (
-                            <Action label={alertOpen ? 'Hide alert form' : 'Set price alert'} disabled={busy} onPress={() => setAlertOpen(value => !value)} />
-                          )}
-                        </View>
-                        {alerts && alertOpen && <AlertForm mint={selectedStock.mint} pending={busy} onCreate={createAlert} />}
-                      </>
-                    )}
                   </View>
                 ) : <Message>{market ? 'This asset is unavailable in the current catalog.' : 'Loading the alert’s asset…'}</Message>
               )}
@@ -425,14 +463,9 @@ export default function App() {
                 )
               )}
 
-              {alertTab && (token && alerts ? (
+              {alertTab && (alertNotice ?? (alertToken && alerts && (
                 <AlertList alerts={alerts} stocks={market?.stocks ?? []} pending={busy} onOpen={openAsset} onDelete={removeAlert} />
-              ) : token ? <Message>Loading your alerts…</Message> : (
-                <View style={ui.section}>
-                  <Message>Connect Seeker Wallet to manage price alerts.</Message>
-                  <Action label="Open Wallet" onPress={() => selectTab('Wallet')} />
-                </View>
-              ))}
+              )))}
 
               {walletTab && (
                 <View style={ui.section}>
@@ -446,9 +479,9 @@ export default function App() {
               {walletTab && Platform.OS === 'android' && <LegalLinks />}
 
               <Notifications visible={alertTab} onToken={setDeviceToken} onOpenAsset={openAsset} />
-              {alertTab && token && deviceStatus ? <Message>{deviceStatus}</Message> : null}
-              {alertTab && token && deviceStatus.startsWith('Could not') && (
-                <Action label="Retry notifications sync" onPress={retryAccount} />
+              {alertTab && alertToken && deviceStatus ? <Message>{deviceStatus}</Message> : null}
+              {alertTab && alertToken && deviceStatus.startsWith('Could not') && (
+                <Action label="Retry notifications sync" onPress={retryAlerts} />
               )}
             </View>
           }
@@ -463,6 +496,11 @@ export default function App() {
           }} />
         )}
         {!selectedMint && <BottomTabs active={tab} busy={busy} onSelect={selectTab} />}
+        {alertStock && selectedMint === alertStock.mint && (
+          <StockAlertPopup stock={alertStock} pending={busy} ready={alertsReady}
+            notice={alertProblem ? alertNotice : actionError ? <Message error>{actionError}</Message> : alertNotice}
+            onCreate={createAlert} onClose={closeStockAlert} />
+        )}
         {selectedStock && tradeSide && (
           <TradeSheet side={tradeSide} ticker={selectedStock.ticker} tradeLayout={Boolean(session && token)}
             disabled={busy} onClose={closeTrade}>
@@ -485,6 +523,7 @@ const styles = StyleSheet.create({
   sections: { gap: 12, marginBottom: 8 },
   detailHeader: { ...ui.row, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 },
   back: { height: 44, width: 44, borderRadius: 13, backgroundColor: colors.panel, justifyContent: 'center', alignItems: 'center' },
+  headerPressed: { opacity: 0.72 },
   chevron: { width: 10, height: 10, marginLeft: 4, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: colors.text, transform: [{ rotate: '45deg' }] },
   ticker: { color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
   seeker: { height: 56 },

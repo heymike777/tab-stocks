@@ -1,11 +1,25 @@
-import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { AlertInput, PriceAlert, Stock } from './api';
 import { Action, colors, Message, ui, usd } from './interface';
+import { Popup } from './Popup';
 
-export function AlertForm({ mint, pending, onCreate }: {
+export function AddAlertIcon({ color }: { color: string }) {
+  return (
+    <View aria-hidden style={styles.addBell}>
+      <Image source={require('./assets/tab-icons/alerts.png')} fadeDuration={0} style={[styles.addBellImage, { tintColor: color }]} />
+      <View style={styles.addBadge}>
+        <View style={[styles.addStroke, { backgroundColor: color }]} />
+        <View style={[styles.addStroke, styles.addVertical, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+function AlertForm({ mint, pending, ready, onCreate }: {
   mint: string;
   pending: boolean;
+  ready: boolean;
   onCreate: (input: AlertInput) => void;
 }) {
   const [direction, setDirection] = useState<AlertInput['direction']>('above');
@@ -13,8 +27,7 @@ export function AlertForm({ mint, pending, onCreate }: {
   const value = Number(threshold.trim().replace(',', '.'));
   const valid = /^\d+(?:[.,]\d+)?$/.test(threshold.trim()) && value > 0 && value <= 10000000;
   return (
-    <View style={ui.section}>
-      <Text accessibilityRole="header" style={ui.heading}>Price alert</Text>
+    <View style={styles.form}>
       <View style={ui.row}>
         <Action label="Above" selected={direction === 'above'} disabled={pending} onPress={() => setDirection('above')} />
         <Action label="Below" selected={direction === 'below'} disabled={pending} onPress={() => setDirection('below')} />
@@ -29,8 +42,42 @@ export function AlertForm({ mint, pending, onCreate }: {
         onChangeText={setThreshold}
         style={ui.input}
       />
-      <Action label="Create alert" disabled={pending || !valid} onPress={() => onCreate({ mint, direction, threshold: value })} />
+      <Action primary label={pending ? 'Creating alert…' : 'Create alert'} disabled={pending || !ready || !valid}
+        onPress={() => onCreate({ mint, direction, threshold: value })} />
     </View>
+  );
+}
+
+export function StockAlertPopup({ stock, pending, ready, notice, onCreate, onClose }: {
+  stock: Stock;
+  pending: boolean;
+  ready: boolean;
+  notice: ReactNode;
+  onCreate: (input: AlertInput) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Popup closeDisabled={pending} onClose={onClose} panelStyle={styles.popup}>
+      {dismiss => (
+        <>
+          <View style={ui.between} onAccessibilityEscape={dismiss}>
+            <Text accessibilityRole="header" style={[ui.heading, ui.fill]}>New price alert</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close price alert" disabled={pending} onPress={dismiss}
+              style={({ pressed }) => [styles.close, (pending || pressed) && styles.disabled]}>
+              <Text allowFontScaling={false} style={styles.closeText}>×</Text>
+            </Pressable>
+          </View>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+            <View>
+              <Text style={ui.label}>{stock.ticker}</Text>
+              <Text style={ui.detail} numberOfLines={2}>{stock.name}{stock.issuer ? ' · ' + stock.issuer : ''}</Text>
+            </View>
+            {notice}
+            <AlertForm key={stock.mint} mint={stock.mint} pending={pending} ready={ready} onCreate={onCreate} />
+          </ScrollView>
+        </>
+      )}
+    </Popup>
   );
 }
 
@@ -66,3 +113,18 @@ export function AlertList({ alerts, stocks, pending, onOpen, onDelete }: {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  addBell: { width: 26, height: 26, justifyContent: 'center' },
+  addBellImage: { width: 23, height: 23 },
+  addBadge: { position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: 6,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.panel },
+  addStroke: { width: 9, height: 1.5, borderRadius: 1 },
+  addVertical: { position: 'absolute', transform: [{ rotate: '90deg' }] },
+  disabled: { opacity: 0.48 },
+  popup: { ...ui.section, width: '92%', maxWidth: 344, maxHeight: '90%', alignSelf: 'center', borderRadius: 22,
+    borderWidth: 1, borderColor: colors.border },
+  form: { gap: 12 },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: colors.screen },
+  closeText: { color: colors.text, fontSize: 24, lineHeight: 28 },
+});

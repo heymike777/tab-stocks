@@ -1,14 +1,21 @@
 import React from 'react';
 import type { Signature } from '@solana/kit';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
-import { FlatList, Linking, Modal, Platform, Text, TextInput } from 'react-native';
+import { AccessibilityInfo, FlatList, Linking, Modal, Platform, Text, TextInput } from 'react-native';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import App from '../App';
-import { solMint, type Stock } from '../api';
+import { api, solMint, type Stock } from '../api';
 import { Action } from '../interface';
+import { MarketChart } from '../Markets';
+import { useGuestAlerts } from '../useGuestAlerts';
 import { connectWallet, seekerAvailable, sendWalletSwap, signWalletMessage, type WalletSession } from '../wallet';
 
 jest.mock('../Notifications', () => ({ Notifications: () => null }));
+jest.mock('../useGuestAlerts', () => ({ useGuestAlerts: jest.fn() }));
+
+beforeEach(() => {
+  jest.mocked(useGuestAlerts).mockReturnValue({ retry: jest.fn() });
+});
 jest.mock('../firebaseRuntime', () => ({ revokeNotificationRegistration: jest.fn() }));
 jest.mock('@solana-mobile/seeker-connect-react-native', () => ({
   SeekerConnectButton: 'SeekerConnectButton',
@@ -158,13 +165,13 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
     await ReactTestRenderer.act(async () => { tab(root, '4h').props.onPress(); });
     expect(tab(root, '4h').props.accessibilityState.selected).toBe(true);
     expect(calls).toHaveBeenCalledWith(base + '/v1/stocks/' + mint + '/chart?interval=4h', expect.anything());
-    await ReactTestRenderer.act(async () => { action(root, 'Save to watchlist')(); });
+    await ReactTestRenderer.act(async () => { press(root, 'Save to watchlist')(); });
     expect(calls).toHaveBeenCalledWith(base + '/v1/watchlist', expect.objectContaining({
       method: 'PUT',
       body: JSON.stringify({ mints: [mint] }),
       headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
     }));
-    expect(action(root, 'Remove from watchlist')).toBeDefined();
+    expect(press(root, 'Remove from watchlist')).toBeDefined();
     jest.useFakeTimers();
     const advance = async (ms: number) => {
       await ReactTestRenderer.act(async () => { jest.advanceTimersByTime(ms); });
@@ -336,6 +343,66 @@ test('keeps market data and legal links available without a compatible Android w
     await ReactTestRenderer.act(async () => { app?.unmount(); });
     openURL.mockRestore();
     global.fetch = savedFetch;
+    platform.restore();
+  }
+});
+
+test.each(['ios', 'android'] as const)('creates a price alert from the stock popup on %s', async os => {
+  const platform = jest.replaceProperty(Platform, 'OS', os);
+  const stock: Stock = {
+    mint, ticker: 'NVDAx', name: 'NVIDIA xStock', priceUsd: 120, change24h: 1.2, volume24hUsd: 25,
+    assetType: 'stock', issuer: 'xStocks',
+  };
+  const input = { mint, direction: 'below', threshold: 119.5 } as const;
+  const guestToken = 'firebase-guest-id-token';
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  const markets = jest.spyOn(api, 'markets').mockResolvedValue({ stocks: [stock], source: 'CoinGecko', fetchedAt: '2026-12-06T10:30:00Z', stale: false });
+  const chart = jest.spyOn(api, 'chart').mockResolvedValue({ candles: [], source: 'CoinGecko', fetchedAt: '2026-12-06T10:30:00Z', stale: false });
+  const list = jest.spyOn(api, 'alerts').mockResolvedValue({ alerts: [] });
+  const create = jest.spyOn(api, 'createAlert').mockRejectedValueOnce(new Error('Could not save your alert.'))
+    .mockResolvedValueOnce({ ...input, id: 'my-price-alert' });
+  jest.mocked(useGuestAlerts).mockImplementation(requested => ({ token: requested ? guestToken : undefined, retry: jest.fn() }));
+  jest.mocked(seekerAvailable).mockResolvedValue(false);
+  jest.mocked(connectWallet).mockClear();
+  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
+  try {
+    await ReactTestRenderer.act(async () => { app = ReactTestRenderer.create(<App />); });
+    const root = app!.root;
+    await ReactTestRenderer.act(async () => { press(root, 'NVDAx, NVIDIA xStock')(); });
+    const marketChart = root.findByType(MarketChart);
+    expect(root.findAllByType(Modal)).toHaveLength(0);
+    expect(root.findAllByType(Action).some(node => node.props.label === 'Set price alert')).toBe(false);
+
+    await ReactTestRenderer.act(async () => { press(root, 'Set price alert')(); });
+    const popup = root.findByType(Modal);
+    const threshold = popup.findByType(TextInput);
+    expect(threshold.props.accessibilityLabel).toBe('Price threshold in USD');
+    expect(popup.findAllByType(Action).find(node => node.props.label === 'Create alert')?.props.disabled).toBe(true);
+    expect(list).toHaveBeenCalledWith(guestToken);
+
+
+    await ReactTestRenderer.act(async () => { action(popup, 'Below')(); threshold.props.onChangeText('119,5'); });
+    await ReactTestRenderer.act(async () => { action(popup, 'Create alert')(); });
+    expect(create).toHaveBeenCalledWith(guestToken, input);
+    expect(popup.findAllByType(Text).some(node => node.props.children === 'Could not save your alert.')).toBe(true);
+    expect(threshold.props.value).toBe('119,5');
+
+    await ReactTestRenderer.act(async () => { action(popup, 'Create alert')(); });
+    expect(root.findAllByType(Modal)).toHaveLength(0);
+    expect(root.findByType(MarketChart)).toBe(marketChart);
+    expect(announce).toHaveBeenCalledWith('Price alert created');
+    expect(root.findAll(node => node.props.accessibilityLabel === 'Set price alert')
+      .some(node => node.props.accessibilityHint?.includes('active price alert'))).toBe(true);
+    expect(connectWallet).not.toHaveBeenCalled();
+
+    await ReactTestRenderer.act(async () => { press(root, 'Set price alert')(); });
+    expect(root.findByType(Modal).findByType(TextInput).props.value).toBe('');
+    await closePopup(root, 'Close price alert');
+    expect(root.findByType(MarketChart)).toBe(marketChart);
+    expect(create).toHaveBeenCalledTimes(2);
+  } finally {
+    await ReactTestRenderer.act(async () => { app?.unmount(); });
+    for (const mock of [announce, markets, chart, list, create]) mock.mockRestore();
     platform.restore();
   }
 });

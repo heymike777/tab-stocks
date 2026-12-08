@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Text } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text } from 'react-native';
 
 export const colors = {
   screen: '#0d1318',
@@ -76,6 +76,18 @@ export function Action({ label, onPress, disabled, primary, selected }: {
 
 export function Message({ children, error }: { children: ReactNode; error?: boolean }) {
   return <Text accessibilityLiveRegion="polite" style={error ? ui.error : ui.body}>{children}</Text>;
+}
+
+export function WatchlistIcon({ color, size, filled = false }: { color: string; size: number; filled?: boolean }) {
+  return (
+    <Image
+      source={filled ? require('./assets/tab-icons/watchlist-active.png') : require('./assets/tab-icons/watchlist.png')}
+      fadeDuration={0}
+      accessible={false}
+      importantForAccessibility="no"
+      style={{ width: size, height: size, tintColor: color }}
+    />
+  );
 }
 
 export function Attribution({ source, compact }: { source: string; compact?: boolean }) {
