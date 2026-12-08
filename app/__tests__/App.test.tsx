@@ -1,9 +1,9 @@
 import React from 'react';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
-import { FlatList, Linking, Modal, Platform, TextInput } from 'react-native';
+import { FlatList, Linking, Modal, Platform, Text, TextInput } from 'react-native';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import App from '../App';
-import type { Stock } from '../api';
+import { solMint, type Stock } from '../api';
 import { Action } from '../interface';
 import { connectWallet, seekerAvailable, signWalletMessage, signWalletTransaction, type WalletSession } from '../wallet';
 
@@ -11,6 +11,21 @@ jest.mock('../Notifications', () => ({ Notifications: () => null }));
 jest.mock('../firebaseRuntime', () => ({ revokeNotificationRegistration: jest.fn() }));
 jest.mock('@solana-mobile/seeker-connect-react-native', () => ({
   SeekerConnectButton: 'SeekerConnectButton',
+}));
+jest.mock('@solana/kit', () => ({
+  address: (value: string) => value,
+  isAddress: (value: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value),
+  createSolanaRpc: () => ({
+    getBalance: () => ({ send: async () => ({ value: 2500000000n }) }),
+    getTokenAccountsByOwner: (_owner: string, { programId }: { programId: string }) => ({
+      send: async () => ({
+        value: (programId.startsWith('Tokenz')
+          ? [{ mint: 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh', uiAmountString: '2', amount: '200000000', decimals: 8 }]
+          : [{ mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', uiAmountString: '50', amount: '50000000', decimals: 6 }]
+        ).map(item => ({ account: { data: { parsed: { info: { mint: item.mint, tokenAmount: item } } } } })),
+      }),
+    }),
+  }),
 }));
 jest.mock('../wallet', () => ({
   seekerAvailable: jest.fn(),
@@ -20,7 +35,7 @@ jest.mock('../wallet', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
-  return { SafeAreaProvider: View, SafeAreaView: View };
+  return { SafeAreaProvider: View, SafeAreaView: View, useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) };
 });
 
 const mint = 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh';
@@ -47,6 +62,10 @@ function press(root: ReactTestInstance, label: string) {
   const control = root.findAll(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0];
   if (!control) throw new Error('Missing control: ' + label);
   return control.props.onPress as () => void;
+}
+
+function swapAmount(root: ReactTestInstance, symbol: string) {
+  return root.findAllByType(Text).find(node => node.props.accessibilityLabel === 'Amount in ' + symbol)?.props.accessibilityValue.text;
 }
 
 async function closePopup(root: ReactTestInstance, label: string) {
@@ -89,10 +108,12 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
     } else if (path === '/v1/stocks/' + mint) {
       response = { mint, decimals: 8 };
     } else if (path === '/v1/swap/order') {
+      const { inputMint, outputMint, amount } = JSON.parse(String(options.body));
       response = {
-        transaction: 'unsigned-transaction', orderToken: 'reviewed-order', inputMint: usdc,
-        outputMint: mint, taker: wallet, inAmount: '10500000', outAmount: '10000000',
+        transaction: 'unsigned-transaction', orderToken: 'reviewed-order', inputMint,
+        outputMint, taker: wallet, inAmount: amount, outAmount: '10000000',
         otherAmountThreshold: '9900000', swapMode: 'ExactIn',
+        signatureFeeLamports: 5000, signatureFeePayer: wallet,
       };
     } else if (path === '/v1/swap/execute') {
       response = { status: 'Success' };
@@ -135,18 +156,45 @@ test('signs in with Seeker, saves a stock and submits only the reviewed Jupiter 
     }));
     expect(action(root, 'Remove from watchlist')).toBeDefined();
     await ReactTestRenderer.act(async () => { press(root, 'Sell')(); });
-    expect(root.findAllByType(TextInput).some(node => node.props.accessibilityLabel === 'Amount in NVDAx')).toBe(true);
+    expect(swapAmount(root, 'NVDAx')).toBe('0');
     expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/order', expect.anything());
+    await ReactTestRenderer.act(async () => { press(root, '25%')(); });
+    expect(swapAmount(root, 'NVDAx')).toBe('0.5');
+    await ReactTestRenderer.act(async () => { press(root, 'SOL')(); });
+    expect(swapAmount(root, 'NVDAx')).toBe('0.5');
+    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
+    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
+      body: JSON.stringify({ inputMint: mint, outputMint: solMint, amount: '50000000' }),
+    }));
     await closePopup(root, 'Close trade');
     await ReactTestRenderer.act(async () => { press(root, 'Buy')(); });
-    const amount = root.findAllByType(TextInput).find(node => node.props.accessibilityLabel === 'Amount in USDC');
-    await ReactTestRenderer.act(async () => { amount!.props.onChangeText('10.5'); });
+    const balanceLabels = root.findAll(node => node.props.accessibilityRole === 'radio').map(node => node.props.accessibilityValue.text);
+    expect(balanceLabels).toEqual(expect.arrayContaining(['50 USDC available', '2.5 SOL available']));
+    for (const key of ['1', '0', 'Decimal point', '6', 'Delete digit', '5']) {
+      await ReactTestRenderer.act(async () => { press(root, key)(); });
+    }
+    expect(swapAmount(root, 'USDC')).toBe('10.5');
     await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
       body: JSON.stringify({ inputMint: usdc, outputMint: mint, amount: '10500000' }),
     }));
     expect(signWalletTransaction).not.toHaveBeenCalled();
     expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/execute', expect.anything());
+    await ReactTestRenderer.act(async () => { press(root, 'SOL')(); });
+    expect(swapAmount(root, 'SOL')).toBe('0');
+    expect(root.findAllByType(Action).some(node => node.props.label === 'Sign and submit swap')).toBe(false);
+    for (const key of ['2', 'Decimal point', '5']) {
+      await ReactTestRenderer.act(async () => { press(root, key)(); });
+    }
+    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
+    expect(root.findAllByType(Text).some(node => node.props.children === 'Lower the amount to leave enough SOL for fees.')).toBe(true);
+    expect(root.findAllByType(Action).some(node => node.props.label === 'Sign and submit swap')).toBe(false);
+    await ReactTestRenderer.act(async () => { press(root, 'MAX')(); });
+    expect(swapAmount(root, 'SOL')).toBe('2.495');
+    await ReactTestRenderer.act(async () => { action(root, 'Get quote')(); });
+    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
+      body: JSON.stringify({ inputMint: solMint, outputMint: mint, amount: '2495000000' }),
+    }));
     await ReactTestRenderer.act(async () => { action(root, 'Sign and submit swap')(); });
     expect(signWalletTransaction).toHaveBeenCalledWith(session, 'unsigned-transaction');
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/execute', expect.objectContaining({

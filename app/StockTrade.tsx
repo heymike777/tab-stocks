@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, ui } from './interface';
 import { Popup } from './Popup';
 import type { TradeSide } from './Trade';
@@ -26,17 +26,23 @@ export function TradeBar({ disabled, onTrade }: { disabled: boolean; onTrade: (s
   );
 }
 
-export function TradeSheet({ side, ticker, disabled, onClose, children }: {
+export function TradeSheet({ side, ticker, tradeLayout, disabled, onClose, children }: {
   side: TradeSide;
   ticker: string;
+  tradeLayout?: boolean;
   disabled: boolean;
   onClose: () => void | false;
   children: ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
   return (
-    <Popup closeDisabled={disabled} onClose={onClose} placement="bottom" panelStyle={styles.sheetFrame}>
+    <Popup closeDisabled={disabled} onClose={onClose} placement="bottom" panelStyle={[styles.sheetFrame, {
+      marginBottom: Math.max(insets.bottom, 8),
+      marginLeft: insets.left + 12,
+      marginRight: insets.right + 12,
+    }]}>
       {dismiss => (
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.sheet}>
+        <View onAccessibilityEscape={dismiss} style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <View style={ui.fill}>
               <Text accessibilityRole="header" style={ui.heading}>{sides[side]} {ticker}</Text>
@@ -46,10 +52,12 @@ export function TradeSheet({ side, ticker, disabled, onClose, children }: {
               <Text style={styles.closeText}>×</Text>
             </Pressable>
           </View>
-          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-            {children}
-          </ScrollView>
-        </SafeAreaView>
+          {tradeLayout ? children : (
+            <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
+              {children}
+            </ScrollView>
+          )}
+        </View>
       )}
     </Popup>
   );
@@ -63,7 +71,7 @@ const styles = StyleSheet.create({
   sellText: { color: colors.red },
   dimmed: { opacity: 0.6 },
   sheetFrame: { maxHeight: '90%' },
-  sheet: { flexShrink: 1, backgroundColor: colors.screen, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderColor: colors.border, borderWidth: 1 },
+  sheet: { flexShrink: 1, backgroundColor: colors.screen, borderRadius: 24, borderColor: colors.border, borderWidth: 1, overflow: 'hidden' },
   sheetHeader: { ...ui.between, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   sheetContent: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: colors.panel },

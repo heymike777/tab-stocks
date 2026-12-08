@@ -169,11 +169,14 @@ app.get('/internal/alerts', async (req, res) => {
 });
 
 const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const sol = 'So11111111111111111111111111111111111111112';
 app.post('/v1/swap/order', async (req, res) => {
   const wallet = await session(req.get('Authorization'));
   const body = orderSchema.parse(req.body);
   if (body.inputMint === body.outputMint) throw new HttpError(400, 'Choose two different tokens');
-  await Promise.all([body.inputMint, body.outputMint].filter(item => item !== usdc).map(stock));
+  const instruments = [body.inputMint, body.outputMint].filter(mint => mint !== usdc && mint !== sol);
+  if (!instruments.length) throw new HttpError(400, 'Choose at least one stock or ETF');
+  await Promise.all(instruments.map(stock));
   const result = await swapRequest('order', { ...body, taker: wallet });
   if (!result.transaction) { res.json(result); return; }
   if (!result.requestId) throw new HttpError(502, 'Jupiter returned an incomplete order');

@@ -1,4 +1,6 @@
 const baseUrl = 'https://api.tabstocks.app';
+export const usdcMint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+export const solMint = 'So11111111111111111111111111111111111111112';
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -92,6 +94,12 @@ export type SwapOrder = {
   expireAt?: string;
   slippageBps?: number;
   priceImpactPct?: string;
+  signatureFeeLamports?: number;
+  signatureFeePayer?: string | null;
+  prioritizationFeeLamports?: number;
+  prioritizationFeePayer?: string | null;
+  rentFeeLamports?: number;
+  rentFeePayer?: string | null;
   error?: string;
   errorMessage?: string;
 };

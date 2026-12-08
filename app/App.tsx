@@ -464,10 +464,15 @@ export default function App() {
         )}
         {!selectedMint && <BottomTabs active={tab} busy={busy} onSelect={selectTab} />}
         {selectedStock && tradeSide && (
-          <TradeSheet side={tradeSide} ticker={selectedStock.ticker} disabled={busy} onClose={closeTrade}>
-            {(actionError || pending) && <Message error={Boolean(actionError)}>{actionError || pending}</Message>}
+          <TradeSheet side={tradeSide} ticker={selectedStock.ticker} tradeLayout={Boolean(session && token)}
+            disabled={busy} onClose={closeTrade}>
+            {(actionError || pending) && (
+              <View style={ui.content}><Message error={Boolean(actionError)}>{actionError || pending}</Message></View>
+            )}
             {session && token ? (
-              <Trade stock={selectedStock} side={tradeSide} session={session} token={token} pending={busy} run={run} />
+              <Trade key={session.address + selectedStock.mint + tradeSide}
+                stock={selectedStock} side={tradeSide} session={session} token={token} pending={busy}
+                run={run} onEdit={() => setActionError('')} />
             ) : <View style={ui.section}>{walletEntry}</View>}
           </TradeSheet>
         )}
