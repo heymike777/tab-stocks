@@ -6,6 +6,7 @@ import { analyst, database, HttpError, sendPush } from './services.js';
 import { candles, intervals, markets, stock, stockDecimals } from './market.js';
 import { challenge, hash, issueToken, readToken, session, verifyChallenge, walletAddress } from './wallet.js';
 import { messageHash, orderSchema, swapRequest } from './swaps.js';
+import { buildWalletSwap } from './swap-build.js';
 import { timingSafeEqual } from 'node:crypto';
 
 const app = express();
@@ -55,6 +56,7 @@ app.put('/v1/watchlist', async (req, res) => {
   await database().doc('watchlists/' + wallet).set({ mints });
   res.json({ mints });
 });
+
 const deviceToken = z.string().min(20).max(512).regex(/^[A-Za-z0-9_:=-]+$/);
 app.put('/v1/devices', async (req, res) => {
   const owner = await alertOwner(req.get('Authorization'));
@@ -170,6 +172,18 @@ app.get('/internal/alerts', async (req, res) => {
 
 const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const sol = 'So11111111111111111111111111111111111111112';
+async function validateSwap(body: z.infer<typeof orderSchema>) {
+  if (body.inputMint === body.outputMint) throw new HttpError(400, 'Choose two different tokens');
+  const instruments = [body.inputMint, body.outputMint].filter(mint => mint !== usdc && mint !== sol);
+  if (instruments.length !== 1) throw new HttpError(400, 'Swap a stock or ETF with SOL or USDC');
+  await Promise.all(instruments.map(stock));
+}
+app.post('/v1/swap/build', async (req, res) => {
+  const wallet = await session(req.get('Authorization'));
+  const body = orderSchema.parse(req.body);
+  await validateSwap(body);
+  res.json(await buildWalletSwap(body, wallet));
+});
 app.post('/v1/swap/order', async (req, res) => {
   const wallet = await session(req.get('Authorization'));
   const body = orderSchema.parse(req.body);

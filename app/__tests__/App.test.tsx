@@ -1,21 +1,25 @@
 import React from 'react';
+import type { Signature } from '@solana/kit';
 import ReactTestRenderer, { type ReactTestInstance } from 'react-test-renderer';
 import { FlatList, Linking, Modal, Platform, Text, TextInput } from 'react-native';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import App from '../App';
 import { solMint, type Stock } from '../api';
 import { Action } from '../interface';
-import { connectWallet, seekerAvailable, signWalletMessage, signWalletTransaction, type WalletSession } from '../wallet';
+import { connectWallet, seekerAvailable, sendWalletSwap, signWalletMessage, type WalletSession } from '../wallet';
 
 jest.mock('../Notifications', () => ({ Notifications: () => null }));
 jest.mock('../firebaseRuntime', () => ({ revokeNotificationRegistration: jest.fn() }));
 jest.mock('@solana-mobile/seeker-connect-react-native', () => ({
   SeekerConnectButton: 'SeekerConnectButton',
 }));
+const mockSignatureStatus = jest.fn();
+
 jest.mock('@solana/kit', () => ({
   address: (value: string) => value,
   isAddress: (value: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value),
   createSolanaRpc: () => ({
+    getSignatureStatuses: (...args: unknown[]) => ({ send: () => mockSignatureStatus(...args) }),
     getBalance: () => ({ send: async () => ({ value: 2500000000n }) }),
     getTokenAccountsByOwner: (_owner: string, { programId }: { programId: string }) => ({
       send: async () => ({
@@ -31,7 +35,7 @@ jest.mock('../wallet', () => ({
   seekerAvailable: jest.fn(),
   connectWallet: jest.fn(),
   signWalletMessage: jest.fn(),
-  signWalletTransaction: jest.fn(),
+  sendWalletSwap: jest.fn(),
 }));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -85,7 +89,9 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
   jest.mocked(seekerAvailable).mockResolvedValue(true);
   jest.mocked(connectWallet).mockResolvedValue(session);
   jest.mocked(signWalletMessage).mockResolvedValue('detached-signature');
-  jest.mocked(signWalletTransaction).mockResolvedValue('signed-transaction');
+  const submitted = '2'.repeat(88) as Signature;
+  jest.mocked(sendWalletSwap).mockReset().mockResolvedValue(submitted);
+  mockSignatureStatus.mockReset().mockResolvedValue({ value: [null] });
   const calls = jest.fn(async (_url: string, _options: RequestInit) => ({ ok: true, status: 200, json: async () => ({}) }));
   let releaseOldQuote: (() => void) | undefined;
   calls.mockImplementation(async (url, options) => {
@@ -108,19 +114,17 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
       response = { source: 'CoinGecko', candles: [[1730000000, 119, 121, 118, 120, 25]] };
     } else if (path === '/v1/stocks/' + mint) {
       response = { mint, decimals: 8 };
-    } else if (path === '/v1/swap/order') {
+    } else if (path === '/v1/swap/build') {
       const { inputMint, outputMint, amount } = JSON.parse(String(options.body));
       if (amount === '10600000') {
         await new Promise<void>(resolve => { releaseOldQuote = resolve; });
       }
       response = {
-        transaction: 'unsigned-transaction', orderToken: 'reviewed-order', inputMint,
+        transaction: 'unsigned-transaction', inputMint,
         outputMint, taker: wallet, inAmount: amount, outAmount: amount === '10600000' ? '19000000' : '10000000',
         otherAmountThreshold: '9900000', swapMode: 'ExactIn',
-        signatureFeeLamports: 5000, signatureFeePayer: wallet,
+        networkFeeLamports: '5000', minContextSlot: 12345, expiresInMs: 45000,
       };
-    } else if (path === '/v1/swap/execute') {
-      response = { status: 'Success' };
     } else {
       throw new Error('Unexpected request: ' + path);
     }
@@ -167,13 +171,13 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
     const hasText = (content: string) => root.findAllByType(Text).some(node => node.props.children === content);
     await ReactTestRenderer.act(async () => { press(root, 'Sell')(); });
     expect(swapAmount(root, 'NVDAx')).toBe('0');
-    expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/order', expect.anything());
+    expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/build', expect.anything());
     await ReactTestRenderer.act(async () => { press(root, '25%')(); });
     expect(swapAmount(root, 'NVDAx')).toBe('0.5');
     await ReactTestRenderer.act(async () => { press(root, 'SOL')(); });
     expect(swapAmount(root, 'NVDAx')).toBe('0.5');
     await advance(500);
-    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
+    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/build', expect.objectContaining({
       body: JSON.stringify({ inputMint: mint, outputMint: solMint, amount: '50000000' }),
     }));
     await ReactTestRenderer.act(async () => { press(root, 'Close trade')(); });
@@ -188,13 +192,13 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
     expect(swapAmount(root, 'USDC')).toBe('10.5');
     expect(swap().props.disabled).toBe(true);
     await advance(499);
-    expect(calls.mock.calls.filter(([url]) => url.endsWith('/v1/swap/order'))).toHaveLength(1);
+    expect(calls.mock.calls.filter(([url]) => url.endsWith('/v1/swap/build'))).toHaveLength(1);
     await advance(1);
-    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
+    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/build', expect.objectContaining({
       body: JSON.stringify({ inputMint: usdc, outputMint: mint, amount: '10500000' }),
     }));
     expect(swap().props.disabled).toBe(false);
-    expect(signWalletTransaction).not.toHaveBeenCalled();
+    expect(sendWalletSwap).not.toHaveBeenCalled();
     expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/execute', expect.anything());
     await ReactTestRenderer.act(async () => { press(root, 'Delete digit')(); });
     await ReactTestRenderer.act(async () => { press(root, '6')(); });
@@ -214,24 +218,32 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
     await ReactTestRenderer.act(async () => { press(root, 'MAX')(); });
     expect(swapAmount(root, 'SOL')).toBe('2.495');
     await advance(500);
-    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/order', expect.objectContaining({
+    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/build', expect.objectContaining({
       body: JSON.stringify({ inputMint: solMint, outputMint: mint, amount: '2495000000' }),
+      headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
     }));
     expect(swap().props.disabled).toBe(false);
     await ReactTestRenderer.act(async () => { releaseOldQuote!(); });
     expect(hasText('0.1')).toBe(true);
     expect(hasText('0.19')).toBe(false);
     expect(swap().props.disabled).toBe(false);
-    await advance(110000);
+    await advance(45000);
     expect(swap().props.disabled).toBe(true);
     await advance(500);
     expect(swap().props.disabled).toBe(false);
     await ReactTestRenderer.act(async () => { action(root, 'Swap')(); });
-    expect(signWalletTransaction).toHaveBeenCalledWith(session, 'unsigned-transaction');
-    expect(calls).toHaveBeenCalledWith(base + '/v1/swap/execute', expect.objectContaining({
-      body: JSON.stringify({ orderToken: 'reviewed-order', signedTransaction: 'signed-transaction' }),
-      headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
-    }));
+    expect(sendWalletSwap).toHaveBeenCalledWith(session, 'unsigned-transaction', 12345);
+    expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/execute', expect.anything());
+    expect(swap().props.disabled).toBe(true);
+    for (let elapsed = 0; elapsed < 25000; elapsed += 2500) await advance(2500);
+    expect(hasText('Swap submitted. Waiting for Solana confirmation.')).toBe(true);
+    expect(mockSignatureStatus).toHaveBeenCalledWith([submitted], { searchTransactionHistory: true });
+    expect(sendWalletSwap).toHaveBeenCalledTimes(1);
+    mockSignatureStatus.mockResolvedValue({ value: [{ err: null, confirmationStatus: 'confirmed' }] });
+    await ReactTestRenderer.act(async () => { action(root, 'Check status')(); });
+    expect(hasText('Swap confirmed.')).toBe(true);
+    expect(swapAmount(root, 'SOL')).toBe('0');
+    expect(sendWalletSwap).toHaveBeenCalledTimes(1);
   } finally {
     await ReactTestRenderer.act(async () => { app?.unmount(); });
     jest.useRealTimers();

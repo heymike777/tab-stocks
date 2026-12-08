@@ -1,4 +1,4 @@
-import type { Address } from '@solana/kit';
+import type { Address, Signature } from '@solana/kit';
 
 export type WalletSession = { address: Address };
 
@@ -21,6 +21,10 @@ export async function signWalletMessage(_session: WalletSession, _text: string):
 }
 
 export async function signWalletTransaction(_session: WalletSession, _encoded: string): Promise<string> {
+  return requireSeeker();
+}
+
+export async function sendWalletSwap(_session: WalletSession, _encoded: string, _minContextSlot: number): Promise<Signature> {
   return requireSeeker();
 }
 

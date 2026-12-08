@@ -1,4 +1,4 @@
-import { SeekerConnect } from '@solana-mobile/seeker-connect-react-native';
+import { SeekerConnect, SeekerConnectError } from '@solana-mobile/seeker-connect-react-native';
 import { getAddMemoInstruction } from '@solana-program/memo';
 import {
   address,
@@ -9,12 +9,16 @@ import {
   createTransactionMessage,
   getBase64Decoder,
   getBase64Encoder,
+  getBase58Decoder,
+  getCompiledTransactionMessageDecoder,
   getTransactionDecoder,
   getTransactionEncoder,
   setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
+  signature,
 } from '@solana/kit';
 import { Platform } from 'react-native';
+import { WalletSubmissionUnknownError } from './walletTransaction';
 
 const chain = 'solana:mainnet';
 const identity = { name: 'TabStocks', uri: 'https://tabstocks.app', icon: 'assets/tabstocks-icon.png' };
@@ -102,6 +106,34 @@ export async function signWalletTransaction(session: WalletSession, encoded: str
     throw new Error('Seeker Wallet returned a different transaction.');
   }
   return getBase64Decoder().decode(signed);
+}
+
+export async function sendWalletSwap(session: WalletSession, encoded: string, minContextSlot: number) {
+  await requireSeeker();
+  const payload = Uint8Array.from(getBase64Encoder().encode(encoded));
+  const transaction = getTransactionDecoder().decode(payload);
+  const message = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
+  if (message.version !== 0 || message.staticAccounts[0] !== session.address ||
+    message.header.numSignerAccounts !== 1 || transaction.signatures[session.address] !== null) {
+    throw new Error('The quoted swap is not valid for this Seeker account.');
+  }
+
+  let submitted: Uint8Array | undefined;
+  try {
+    [submitted] = await SeekerConnect.signAndSendTransactions([payload], {
+      minContextSlot, commitment: 'confirmed', skipPreflight: false,
+    });
+  } catch (error) {
+    // A disconnected session or transport error can leave the broadcast result unknown.
+    if (error instanceof SeekerConnectError &&
+      ['request-declined', 'authorization-declined', 'no-wallet-found', 'association-failed',
+        'not-configured', 'no-activity', 'invalid-argument'].includes(error.code)) throw error;
+    throw new WalletSubmissionUnknownError();
+  }
+  if (!submitted || submitted.length !== 64 || !submitted.some(byte => byte !== 0)) {
+    throw new WalletSubmissionUnknownError();
+  }
+  return signature(getBase58Decoder().decode(submitted));
 }
 
 export async function disconnectWallet() {

@@ -1,4 +1,4 @@
-import { address, createSolanaRpc, type Address } from '@solana/kit';
+import { address, createSolanaRpc, type Address, type Signature } from '@solana/kit';
 
 const rpc = createSolanaRpc('https://api.mainnet-beta.solana.com');
 const tokenPrograms = [
@@ -24,4 +24,27 @@ export async function readWalletBalances(owner: Address, abortSignal: AbortSigna
     return [{ mint, state, ...tokenAmount }];
   }));
   return { sol: sol.value, tokens };
+}
+
+export async function waitForSwapConfirmation(signature: Signature) {
+  const deadline = Date.now() + 23000;
+  do {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), Math.min(5000, deadline - Date.now()));
+    try {
+      const { value: [status] } = await rpc.getSignatureStatuses([signature], { searchTransactionHistory: true })
+        .send({ abortSignal: controller.signal });
+      if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') {
+        return status.err ? 'failed' : 'confirmed';
+      }
+    } catch {
+      // The wallet already broadcast the transaction. Only retry reading its status.
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, Math.min(2500, deadline - Date.now())));
+    }
+  } while (Date.now() < deadline);
+  return 'submitted';
 }

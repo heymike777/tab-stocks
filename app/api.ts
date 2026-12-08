@@ -88,30 +88,20 @@ export type Chart = { source: string; stale: boolean; fetchedAt: string; candles
 export type AlertInput = { mint: string; direction: 'above' | 'below'; threshold: number };
 export type PriceAlert = AlertInput & { id: string; triggeredAt?: number };
 
-export type SwapOrder = {
-  inputMint?: string;
-  outputMint?: string;
-  taker?: string;
-  transaction?: string | null;
-  orderToken?: string;
-  inAmount?: string;
-  outAmount?: string;
-  otherAmountThreshold?: string;
-  swapMode?: string;
-  expireAt?: string;
-  slippageBps?: number;
-  priceImpactPct?: string;
-  signatureFeeLamports?: number;
-  signatureFeePayer?: string | null;
-  prioritizationFeeLamports?: number;
-  prioritizationFeePayer?: string | null;
-  rentFeeLamports?: number;
-  rentFeePayer?: string | null;
-  error?: string;
-  errorMessage?: string;
+export type SwapBuild = {
+  inputMint: string;
+  outputMint: string;
+  taker: string;
+  transaction: string;
+  inAmount: string;
+  outAmount: string;
+  otherAmountThreshold: string;
+  swapMode: 'ExactIn';
+  expiresInMs: number;
+  minContextSlot: number;
+  networkFeeLamports?: string;
+  accountDepositLamports?: string;
 };
-
-type SwapResult = { status?: string; code?: number; signature?: string; error?: string };
 
 const stockPath = (mint: string) => '/v1/stocks/' + encodeURIComponent(mint);
 export const api = {
@@ -139,10 +129,6 @@ export const api = {
   device: (token: string, device: string, method: 'PUT' | 'DELETE') => request<void>(
     '/v1/devices', { method, token, body: { token: device } },
   ),
-  order: (token: string, body: { inputMint: string; outputMint: string; amount: string }, signal?: AbortSignal) =>
-    request<SwapOrder>('/v1/swap/order', { method: 'POST', body, token, signal }),
-  execute: (token: string, orderToken: string, signedTransaction: string) =>
-    request<SwapResult>('/v1/swap/execute', {
-      method: 'POST', token, body: { orderToken, signedTransaction }, timeout: 35000,
-    }),
+  buildSwap: (token: string, body: { inputMint: string; outputMint: string; amount: string }, signal?: AbortSignal) =>
+    request<SwapBuild>('/v1/swap/build', { method: 'POST', body, token, signal, timeout: 20000 }),
 };

@@ -34,7 +34,7 @@ The [wallet adapter](app/wallet.ts) uses Seeker Connect on a Solana Mobile Seeke
 
 On a physical Seeker, set up Seeker Wallet, open TabStocks, tap **Connect with Seeker** and approve both the connection and the sign-in message. The domain publishes the [Digital Asset Links statement](https://tabstocks.app/.well-known/assetlinks.json) for `app.tabstocks` and the release signing certificate. [Mobile Wallet Adapter identity verification](https://solana-mobile.github.io/mobile-wallet-adapter/spec/spec.html#dapp-identity-verification)
 
-The [trade screen](app/Trade.tsx) automatically updates its Jupiter Swap v2 quote after the amount or settlement token changes. Review the estimated and minimum amounts on the same screen, then tap **Swap** to confirm in Seeker Wallet. The app forwards the signed transaction to Jupiter for submission on Solana mainnet.
+The [trade screen](app/Trade.tsx) automatically updates a Jupiter Metis quote as the amount or settlement token changes. The backend builds and simulates a versioned transaction via Jupiter Swap v2 `/build`. Tap **Swap** and review the final fees in Seeker Wallet. The wallet can add its protections and priority fee before signing and submitting to Solana. TabStocks checks the resulting signature for confirmation.
 
 ## Signed Android APK
 
@@ -54,11 +54,12 @@ The Vercel project `danger-valley/tabstocks-api` serves [api.tabstocks.app](http
 | `GET`, `PUT /v1/watchlist` | Read or replace the wallet's saved mints |
 | `PUT`, `DELETE /v1/devices` | Register or unlink an Android FCM token for the wallet |
 | `GET`, `POST /v1/alerts` and `DELETE /v1/alerts/:id` | Manage one-time price alerts |
-| `POST /v1/swap/order` and `POST /v1/swap/execute` | Get a Jupiter order in base units, sign on-device and submit the signed transaction |
+| `POST /v1/swap/build` | Build and simulate an unsigned Jupiter Metis swap for the authenticated Seeker wallet |
+| `POST /v1/swap/order` and `POST /v1/swap/execute` | Jupiter order and execution endpoints for earlier app builds |
 
 From [`backend/`](backend/), run `npm ci`, `npm run typecheck` and `npm run dev`. Server variables are described in [`backend/.env.example`](backend/.env.example). Set `FIRESTORE_EMULATOR_HOST` to a running emulator for local wallet routes. Without a CoinGecko key, the API serves a fixed catalog of six Solana xStocks and gets live prices and candles from GeckoTerminal. A CoinGecko key enables the multi-issuer catalog. The Android client uses the public HTTPS API. API keys stay on the server.
 
-Set `JUPITER_API_KEY` as a sensitive Production variable in the [tabstocks-api Vercel settings](https://vercel.com/danger-valley/tabstocks-api/settings/environment-variables) and redeploy to use your Jupiter quota. The current backend also supports Jupiter's keyless access.
+Set `JUPITER_API_KEY` as a sensitive Production variable in the [tabstocks-api Vercel settings](https://vercel.com/danger-valley/tabstocks-api/settings/environment-variables). Set `SOLANA_RPC_URL` there to use a dedicated mainnet RPC for simulation. The default uses Solana's public mainnet RPC with PublicNode as a fallback.
 
 ## Template provenance
 
