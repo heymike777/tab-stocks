@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Signature } from '@solana/kit';
-import { api, ApiError, solMint, usdcMint, type Stock, type SwapBuild } from './api';
+import { api, ApiError, solMint, swapFeeBasisPoints, usdcMint, type Stock, type SwapBuild } from './api';
 import { Action, colors, Message, ui } from './interface';
 import { StockLogo } from './StockLogo';
 import { sendWalletSwap, type WalletSession } from './wallet';
@@ -24,6 +24,7 @@ type Quote = {
   minContextSlot: number;
   expected: string;
   minimum: string;
+  platformFee?: string;
   networkFee?: bigint;
   rent: bigint;
   expires: number;
@@ -69,7 +70,7 @@ function balanceOf(balances: Balances, mint: string, decimals: number) {
   }, 0n);
 }
 
-function lamports(amount: string | undefined) {
+function feeBaseUnits(amount: string | undefined) {
   if (amount === undefined) return;
   if (!/^\d{1,20}$/.test(amount) || BigInt(amount) > maxAmount) throw new Error('The estimated swap fee is invalid.');
   return BigInt(amount);
@@ -99,8 +100,19 @@ function validateQuote(order: SwapBuild, request: QuoteRequest, outputDecimals: 
     throw new Error('The quote does not match your requested swap.');
   }
   const { expected, minimum } = quoteAmounts(order);
-  const networkFee = lamports(order.networkFeeLamports);
-  const rent = lamports(order.accountDepositLamports) ?? 0n;
+  const networkFee = feeBaseUnits(order.networkFeeLamports);
+  const rent = feeBaseUnits(order.accountDepositLamports) ?? 0n;
+  let platformFee: string | undefined;
+  if (order.platformFee !== undefined) {
+    const fee = order.platformFee;
+    const asset = assets.find(symbol => settlement[symbol].mint === fee?.mint);
+    const feeAmount = feeBaseUnits(fee?.amount);
+    if (!asset || fee.basisPoints !== swapFeeBasisPoints || !feeAmount ||
+      (fee.mint !== inputMint && fee.mint !== outputMint)) {
+      throw new Error('The estimated TabStocks fee is invalid.');
+    }
+    platformFee = tokenAmount(feeAmount, settlement[asset].decimals) + ' ' + asset;
+  }
   const payWithSol = inputMint === solMint;
   if ((payWithSol ? amount : 0n) + (networkFee ?? 0n) + rent > solBalance) {
     throw new Error(payWithSol ? 'Lower the amount to leave enough SOL for fees.' : 'Add SOL to cover the network fees and any account deposit.');
@@ -110,6 +122,7 @@ function validateQuote(order: SwapBuild, request: QuoteRequest, outputDecimals: 
     minContextSlot: order.minContextSlot,
     expected: tokenAmount(expected, outputDecimals),
     minimum: tokenAmount(minimum, outputDecimals),
+    platformFee,
     networkFee,
     rent,
     expires: Date.now() + order.expiresInMs,
@@ -378,6 +391,8 @@ export function Trade({ stock, side, session, token, pending, run, onEdit, onSes
           </View>
           <View style={styles.review}>
             <QuoteRow label="Minimum received" value={quote ? quote.minimum + ' ' + outputSymbol : '—'} />
+            <QuoteRow label={quote?.platformFee ? 'TabStocks fee (1%)' : 'TabStocks fee'}
+              value={quote?.platformFee ?? (quote ? '0' : '—')} />
             <QuoteRow label={includesDeposit ? 'Est. base fee + account deposit' : 'Est. base fee'} value={solCost} />
           </View>
         </View>

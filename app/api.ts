@@ -1,6 +1,7 @@
 const baseUrl = 'https://api.tabstocks.app';
 export const usdcMint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export const solMint = 'So11111111111111111111111111111111111111112';
+export const swapFeeBasisPoints = 100;
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -101,6 +102,7 @@ export type SwapBuild = {
   minContextSlot: number;
   networkFeeLamports?: string;
   accountDepositLamports?: string;
+  platformFee?: { basisPoints: number; mint: string; amount: string };
 };
 
 const stockPath = (mint: string) => '/v1/stocks/' + encodeURIComponent(mint);
@@ -130,5 +132,7 @@ export const api = {
     '/v1/devices', { method, token, body: { token: device } },
   ),
   buildSwap: (token: string, body: { inputMint: string; outputMint: string; amount: string }, signal?: AbortSignal) =>
-    request<SwapBuild>('/v1/swap/build', { method: 'POST', body, token, signal, timeout: 20000 }),
+    request<SwapBuild>('/v1/swap/build', {
+      method: 'POST', body: { ...body, maxPlatformFeeBps: swapFeeBasisPoints }, token, signal, timeout: 20000,
+    }),
 };

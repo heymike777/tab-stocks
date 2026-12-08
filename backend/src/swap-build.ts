@@ -16,11 +16,11 @@ import {
 } from '@solana/kit';
 import { z } from 'zod';
 import { HttpError } from './services.js';
+import { associatedTokenProgram, platformFee, simulatedPlatformFee, swapFeeBasisPoints } from './swap-fee.js';
 import { orderSchema } from './swaps.js';
 import { walletAddress } from './wallet.js';
 
 const computeBudget = address('ComputeBudget111111111111111111111111111111');
-const associatedToken = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
 const maxComputeUnits = 1_400_000;
 const quoteLifetimeMs = 45_000;
 const maxWireBytes = 1_100; // Leave room under Solana's 1232-byte limit for wallet instructions.
@@ -88,12 +88,13 @@ function computeLimit(units: number): Instruction {
   return { programAddress: computeBudget, data };
 }
 
-async function getRoute(input: SwapRequest, taker: string) {
+async function getRoute(input: SwapRequest, taker: string, feeAccount?: string) {
   const key = process.env.JUPITER_API_KEY;
   if (!key) throw new HttpError(503, 'Jupiter swaps are temporarily unavailable');
   const url = new URL('https://api.jup.ag/swap/v2/build');
   url.search = new URLSearchParams({
     ...input, taker, transactionVersion: '0', maxBytes: '1000',
+    ...(feeAccount && { platformFeeBps: String(swapFeeBasisPoints), feeAccount }),
   }).toString();
   const response = await fetch(url, { headers: { 'x-api-key': key }, signal: AbortSignal.timeout(7000) });
   if (response.status === 400) throw new HttpError(422, 'Jupiter could not build a route for this pair and amount');
@@ -108,8 +109,12 @@ async function getRoute(input: SwapRequest, taker: string) {
   return parsed;
 }
 
-export async function buildWalletSwap(input: SwapRequest, taker: string) {
-  const route = await getRoute(input, taker);
+export async function buildWalletSwap(input: SwapRequest, taker: string, disclosedBps?: number) {
+  const fee = await platformFee(input.inputMint, input.outputMint, disclosedBps);
+  const route = await getRoute(input, taker, fee?.account);
+  if (fee && !route.swapInstruction.accounts.some(account => account.pubkey === fee.account && account.isWritable)) {
+    throw new HttpError(502, 'Jupiter omitted the TabStocks platform fee account');
+  }
   const instructions = [
     ...route.setupInstructions, route.swapInstruction,
     ...(route.cleanupInstruction ? [route.cleanupInstruction] : []), ...route.otherInstructions,
@@ -158,8 +163,13 @@ export async function buildWalletSwap(input: SwapRequest, taker: string) {
   const transaction = getBase64EncodedWireTransaction(compile(units, value.replacementBlockhash));
   const { staticAccounts } = getCompiledTransactionMessageDecoder().decode(simulationTransaction.messageBytes);
   const keys = [...staticAccounts, ...(value.loadedAddresses?.writable ?? []), ...(value.loadedAddresses?.readonly ?? [])];
+  const quotedFee = fee ? simulatedPlatformFee(fee, keys, value) : undefined;
+  if (quotedFee?.mint === input.inputMint &&
+    BigInt(quotedFee.amount) !== BigInt(input.amount) * BigInt(swapFeeBasisPoints) / 10_000n) {
+    throw new HttpError(502, 'Jupiter returned an unexpected TabStocks platform fee');
+  }
   const deposits = new Set(route.setupInstructions.filter(instruction =>
-    instruction.programId === associatedToken && instruction.accounts[0]?.pubkey === taker,
+    instruction.programId === associatedTokenProgram && instruction.accounts[0]?.pubkey === taker,
   ).map(instruction => instruction.accounts[1]?.pubkey));
   let deposit = 0n;
   if (value.preBalances && value.postBalances) {
@@ -175,5 +185,6 @@ export async function buildWalletSwap(input: SwapRequest, taker: string) {
     transaction, expiresInMs: quoteLifetimeMs, minContextSlot: Number(context.slot),
     networkFeeLamports: value.fee?.toString(),
     accountDepositLamports: value.preBalances && value.postBalances ? deposit.toString() : undefined,
+    platformFee: quotedFee,
   };
 }

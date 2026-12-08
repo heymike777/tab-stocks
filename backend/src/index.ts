@@ -7,9 +7,11 @@ import { candles, intervals, markets, stock, stockDecimals } from './market.js';
 import { challenge, hash, issueToken, readToken, session, verifyChallenge, walletAddress } from './wallet.js';
 import { messageHash, orderSchema, swapRequest } from './swaps.js';
 import { buildWalletSwap } from './swap-build.js';
+import { solMint as sol, swapFeeBasisPoints, usdcMint as usdc } from './swap-fee.js';
 import { timingSafeEqual } from 'node:crypto';
 
 const app = express();
+const buildOrderSchema = orderSchema.extend({ maxPlatformFeeBps: z.literal(swapFeeBasisPoints).optional() });
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
 app.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -170,8 +172,6 @@ app.get('/internal/alerts', async (req, res) => {
   res.json({ checked: due.size, sent });
 });
 
-const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const sol = 'So11111111111111111111111111111111111111112';
 async function validateSwap(body: z.infer<typeof orderSchema>) {
   if (body.inputMint === body.outputMint) throw new HttpError(400, 'Choose two different tokens');
   const instruments = [body.inputMint, body.outputMint].filter(mint => mint !== usdc && mint !== sol);
@@ -180,12 +180,15 @@ async function validateSwap(body: z.infer<typeof orderSchema>) {
 }
 app.post('/v1/swap/build', async (req, res) => {
   const wallet = await session(req.get('Authorization'));
-  const body = orderSchema.parse(req.body);
+  const { maxPlatformFeeBps, ...body } = buildOrderSchema.parse(req.body);
   await validateSwap(body);
-  res.json(await buildWalletSwap(body, wallet));
+  res.json(await buildWalletSwap(body, wallet, maxPlatformFeeBps));
 });
 app.post('/v1/swap/order', async (req, res) => {
   const wallet = await session(req.get('Authorization'));
+  if (process.env.TABSTOCKS_SWAP_FEE_WALLET) {
+    throw new HttpError(426, 'Update TabStocks to review the 1% platform fee before swapping');
+  }
   const body = orderSchema.parse(req.body);
   if (body.inputMint === body.outputMint) throw new HttpError(400, 'Choose two different tokens');
   const instruments = [body.inputMint, body.outputMint].filter(mint => mint !== usdc && mint !== sol);

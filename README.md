@@ -36,6 +36,8 @@ On a physical Seeker, set up Seeker Wallet, open TabStocks, tap **Connect with S
 
 The [trade screen](app/Trade.tsx) automatically updates a Jupiter Metis quote as the amount or settlement token changes. The backend builds and simulates a versioned transaction via Jupiter Swap v2 `/build`. Tap **Swap** and review the final fees in Seeker Wallet. The wallet can add its protections and priority fee before signing and submitting to Solana. TabStocks checks the resulting signature for confirmation.
 
+To enable the 1% TabStocks trade fee, initialize the mainnet USDC and wrapped SOL associated token accounts for the fee wallet, then set `TABSTOCKS_SWAP_FEE_WALLET` on the backend to its public address. Jupiter collects the fee within the swap, in the settlement token. The app displays the estimated TabStocks fee separately from the base network fee and any token-account deposit. After activation, older app builds must update before requesting another swap.
+
 ## Signed Android APK
 
 Run `scripts/release.sh` from the repository root to build the signed ARM64 APK at `app/android/app/build/outputs/apk/release/app-release.apk`. The script reads Gradle signing settings from the private configuration at `~/Projects/keys/tabstocks-android/signing.env`, or from `TABSTOCKS_SIGNING_ENV_FILE` when set. Keep the keystore and its password backed up securely outside the repository. Use `apksigner verify --print-certs` to compare each release's certificate with the published Digital Asset Links statement.

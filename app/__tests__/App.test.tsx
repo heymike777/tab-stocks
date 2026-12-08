@@ -119,11 +119,13 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
       if (amount === '10600000') {
         await new Promise<void>(resolve => { releaseOldQuote = resolve; });
       }
+      const feeMint = inputMint === mint ? outputMint : inputMint;
       response = {
         transaction: 'unsigned-transaction', inputMint,
         outputMint, taker: wallet, inAmount: amount, outAmount: amount === '10600000' ? '19000000' : '10000000',
         otherAmountThreshold: '9900000', swapMode: 'ExactIn',
         networkFeeLamports: '5000', minContextSlot: 12345, expiresInMs: 45000,
+        platformFee: { basisPoints: 100, mint: feeMint, amount: inputMint === mint ? '101010' : (BigInt(amount) / 100n).toString() },
       };
     } else {
       throw new Error('Unexpected request: ' + path);
@@ -178,8 +180,10 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
     expect(swapAmount(root, 'NVDAx')).toBe('0.5');
     await advance(500);
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/build', expect.objectContaining({
-      body: JSON.stringify({ inputMint: mint, outputMint: solMint, amount: '50000000' }),
+      body: JSON.stringify({ inputMint: mint, outputMint: solMint, amount: '50000000', maxPlatformFeeBps: 100 }),
     }));
+    expect(hasText('TabStocks fee (1%)')).toBe(true);
+    expect(hasText('0.00010101 SOL')).toBe(true);
     await ReactTestRenderer.act(async () => { press(root, 'Close trade')(); });
     await advance(250);
     expect(root.findAllByType(Modal)).toHaveLength(0);
@@ -195,8 +199,10 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
     expect(calls.mock.calls.filter(([url]) => url.endsWith('/v1/swap/build'))).toHaveLength(1);
     await advance(1);
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/build', expect.objectContaining({
-      body: JSON.stringify({ inputMint: usdc, outputMint: mint, amount: '10500000' }),
+      body: JSON.stringify({ inputMint: usdc, outputMint: mint, amount: '10500000', maxPlatformFeeBps: 100 }),
     }));
+    expect(hasText('TabStocks fee (1%)')).toBe(true);
+    expect(hasText('0.105 USDC')).toBe(true);
     expect(swap().props.disabled).toBe(false);
     expect(sendWalletSwap).not.toHaveBeenCalled();
     expect(calls).not.toHaveBeenCalledWith(base + '/v1/swap/execute', expect.anything());
@@ -219,7 +225,7 @@ test('signs in with Seeker, saves a stock and swaps only with the current Jupite
     expect(swapAmount(root, 'SOL')).toBe('2.495');
     await advance(500);
     expect(calls).toHaveBeenCalledWith(base + '/v1/swap/build', expect.objectContaining({
-      body: JSON.stringify({ inputMint: solMint, outputMint: mint, amount: '2495000000' }),
+      body: JSON.stringify({ inputMint: solMint, outputMint: mint, amount: '2495000000', maxPlatformFeeBps: 100 }),
       headers: expect.objectContaining({ Authorization: 'Bearer api-session' }),
     }));
     expect(swap().props.disabled).toBe(false);
