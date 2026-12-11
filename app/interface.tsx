@@ -90,7 +90,7 @@ export function WatchlistIcon({ color, size, filled = false }: { color: string; 
   );
 }
 
-export function Attribution({ source, compact }: { source: string; compact?: boolean }) {
+export function Attribution({ source }: { source: string }) {
   const onchain = source.includes('GeckoTerminal');
   return (
     <Text
@@ -100,8 +100,7 @@ export function Attribution({ source, compact }: { source: string; compact?: boo
       }}
       style={ui.detail}
     >
-      {compact ? (onchain ? 'GeckoTerminal' : 'CoinGecko') :
-        onchain ? 'Market data by GeckoTerminal (CoinGecko)' : 'Market data by CoinGecko'}
+      {onchain ? 'Market data by GeckoTerminal (CoinGecko)' : 'Market data by CoinGecko'}
     </Text>
   );
 }

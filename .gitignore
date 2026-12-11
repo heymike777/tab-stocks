@@ -77,6 +77,10 @@ yarn-error.log
 .env*
 !.env.example
 *.jks
+*.p8
+*.p12
+*.pem
+*keypair*.json
 *serviceAccount*.json
 *service-account*.json
 google-services.json

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { api, intervals, type Candle, type Chart, type Interval, type MarketSnapshot, type Stock } from './api';
+import { api, ApiError, intervals, type Candle, type Chart, type Interval, type MarketSnapshot, type Stock } from './api';
 import { Action, Attribution, colors, errorMessage, Message, ui, usd } from './interface';
+import { Sparkline } from './MarketBoard';
+import { track } from './analytics';
 
 const axisWidth = 68;
 const volumeHeight = 48;
@@ -14,13 +16,16 @@ export function MarketChart({ stock, snapshot, version }: { stock: Stock; snapsh
   const [interval, setInterval] = useState<Interval>('1h');
   const [charts, setCharts] = useState<Partial<Record<Interval, Chart>>>({});
   const [failure, setFailure] = useState('');
+  const [unavailableMint, setUnavailableMint] = useState<string>();
   const [retry, setRetry] = useState(0);
   const { height } = useWindowDimensions();
   const plotHeight = Math.round(Math.max(250, Math.min(height * 0.41, 435)));
   const chart = charts[interval];
   const mint = stock.mint;
+  const poolUnavailable = unavailableMint === mint;
 
   useEffect(() => {
+    if (poolUnavailable) return;
     let active = true;
     api.chart(mint, interval).then(result => {
       if (active) {
@@ -28,10 +33,15 @@ export function MarketChart({ stock, snapshot, version }: { stock: Stock; snapsh
         setFailure('');
       }
     }).catch(error => {
-      if (active) setFailure(errorMessage(error));
+      if (!active) return;
+      if (error instanceof ApiError && error.status === 404 && error.message === 'No Solana trading pool for this stock') {
+        setUnavailableMint(mint);
+      } else {
+        setFailure(errorMessage(error));
+      }
     });
     return () => { active = false; };
-  }, [mint, interval, retry, version]);
+  }, [mint, interval, poolUnavailable, retry, version]);
 
   const change = stock.change24h;
   return (
@@ -47,7 +57,9 @@ export function MarketChart({ stock, snapshot, version }: { stock: Stock; snapsh
         </View>
         {stock.volume24hUsd !== null && <Text style={ui.detail}>24h volume {usd.format(stock.volume24hUsd)}</Text>}
       </View>
-      <View style={styles.chartCard}>
+      {poolUnavailable ? (
+        <PriceHistory prices={stock.trend7d} snapshot={snapshot} />
+      ) : <View style={styles.chartCard}>
         <View accessibilityRole="tablist" accessibilityLabel="Chart timeframe" style={styles.periods}>
           {intervals.map(value => (
             <Pressable
@@ -58,6 +70,7 @@ export function MarketChart({ stock, snapshot, version }: { stock: Stock; snapsh
               style={[styles.period, interval === value && styles.activePeriod]}
               onPress={() => {
                 if (value === interval) return;
+                track('chart_timeframe_selected', { timeframe: value });
                 setFailure('');
                 setInterval(value);
               }}
@@ -85,7 +98,38 @@ export function MarketChart({ stock, snapshot, version }: { stock: Stock; snapsh
             </>
           ) : null}
         </View>
+      </View>}
+    </View>
+  );
+}
+
+function PriceHistory({ prices, snapshot }: { prices: Stock['trend7d']; snapshot: MarketSnapshot }) {
+  const values = (prices ?? []).filter(Number.isFinite);
+  const hasHistory = values.length >= 2;
+  const min = hasHistory ? Math.min(...values) : 0;
+  const max = hasHistory ? Math.max(...values) : 0;
+  return (
+    <View style={styles.chartCard}>
+      <View style={styles.history}>
+        <Text accessibilityRole="header" style={ui.heading}>{hasHistory ? '7-day price history' : 'Price history unavailable'}</Text>
+        <Text style={ui.detail}>Solana candles are unavailable for this token.</Text>
+        {hasHistory && (
+          <View
+            accessible
+            accessibilityLabel={min === max ? 'Price history at ' + usd.format(min) :
+              'Price history from ' + usd.format(min) + ' to ' + usd.format(max)}
+            style={styles.historyPlot}
+          >
+            <View style={ui.fill}><Sparkline prices={values} height={188} /></View>
+            <View style={[styles.historyAxis, min === max && styles.flatHistoryAxis]}>
+              <Text style={ui.detail}>{usd.format(max)}</Text>
+              {min < max && <Text style={ui.detail}>{usd.format(min)}</Text>}
+            </View>
+          </View>
+        )}
+        {hasHistory && snapshot.stale && <Message>Showing the last available prices.</Message>}
       </View>
+      <View style={styles.attribution}><Attribution source={snapshot.source} /></View>
     </View>
   );
 }
@@ -201,6 +245,10 @@ const styles = StyleSheet.create({
   change: { color: colors.green, backgroundColor: '#1d352f', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, fontWeight: '700', fontSize: 12, fontVariant: ['tabular-nums'] },
   changeDown: { color: colors.red, backgroundColor: '#402b34' },
   chartCard: { borderWidth: 1, borderColor: '#26333d', backgroundColor: '#111a21', borderRadius: 20, paddingTop: 7, paddingHorizontal: 8, paddingBottom: 9, gap: 6 },
+  history: { padding: 8, gap: 8 },
+  historyPlot: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  historyAxis: { justifyContent: 'space-between', alignItems: 'flex-end' },
+  flatHistoryAxis: { justifyContent: 'center' },
   periods: { flexDirection: 'row', backgroundColor: '#19242c', borderRadius: 13, paddingHorizontal: 3, gap: 2 },
   period: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   activePeriod: { backgroundColor: '#30463f' },

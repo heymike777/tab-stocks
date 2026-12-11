@@ -65,6 +65,7 @@ export type Stock = {
   mint: string;
   ticker: string;
   name: string;
+  assetId?: string;
   issuer: string | null;
   assetType: string;
   image?: string | null;
@@ -87,7 +88,8 @@ export type Interval = typeof intervals[number];
 export type Chart = { source: string; stale: boolean; fetchedAt: string; candles: Candle[] };
 
 export type AlertInput = { mint: string; direction: 'above' | 'below'; threshold: number };
-export type PriceAlert = AlertInput & { id: string; triggeredAt?: number };
+export type PriceAlert = AlertInput & { id: string; createdAt?: number; triggeredAt?: number };
+export type WatchlistChanges = { add: string[]; remove: string[] };
 
 export type SwapBuild = {
   inputMint: string;
@@ -118,9 +120,14 @@ export const api = {
     '/v1/auth/verify', { method: 'POST', body: { challenge, signature }, retryTransport: true },
   ),
   watchlist: (token: string) => request<{ mints: string[] }>('/v1/watchlist', { token }),
-  saveWatchlist: (token: string, mints: string[]) => request<{ mints: string[] }>(
-    '/v1/watchlist', { method: 'PUT', token, body: { mints } },
-  ),
+  async changeWatchlist(token: string, changes: WatchlistChanges, legacyMints: string[]) {
+    try {
+      return await request<{ mints: string[] }>('/v1/watchlist', { method: 'PATCH', token, body: changes });
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404 || error.message !== 'Route not found') throw error;
+      return request<{ mints: string[] }>('/v1/watchlist', { method: 'PUT', token, body: { mints: legacyMints } });
+    }
+  },
   alerts: (token: string) => request<{ alerts: PriceAlert[] }>('/v1/alerts', { token }),
   createAlert: (token: string, body: AlertInput) => request<PriceAlert>(
     '/v1/alerts', { method: 'POST', token, body },

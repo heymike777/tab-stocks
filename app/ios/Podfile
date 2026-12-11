@@ -9,6 +9,7 @@ platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
 use_frameworks! :linkage => :dynamic
+$RNFirebaseAnalyticsWithoutAdIdSupport = true
 
 target 'TabStocks' do
   config = use_native_modules!
@@ -26,5 +27,13 @@ target 'TabStocks' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # CocoaPods leaves the AsyncStorage privacy resource bundle at its podspec minimum.
+    installer.pods_project.targets.each do |target|
+      next unless target.name.start_with?('RNCAsyncStorage')
+      target.build_configurations.each do |build|
+        build.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios_version_supported
+      end
+    end
   end
 end

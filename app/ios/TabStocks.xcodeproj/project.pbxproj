@@ -11,24 +11,62 @@
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		1767044432104E9815195626 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		1C467EA36CF93B554EBA98C5 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3443FFCA7FB19C63FDDE1597 /* GoogleService-Info.plist */; };
+		31BCFFCE3DEA058645404166 /* StockPriceWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 09425615D3FC5025238B3498 /* StockPriceWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		34BAAD2E23C5A875F31158DC /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 78DDA336225A773A0AECE573 /* FirebaseCore */; };
+		53BE72619BFC41E98C3472F5 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		649E6AA726E4D9FD20BC0ACC /* WidgetMarket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BC186CA30AEA676BED4603D /* WidgetMarket.swift */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
+		768092522CA45674006654EE /* TabStocksPushRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 768092512CA45674006654EE /* TabStocksPushRegistration.swift */; };
+		768092542CA45674006654EE /* TabStocksPushRegistrationBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 768092532CA45674006654EE /* TabStocksPushRegistrationBridge.m */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		857FFB184B1915D1A2B593B5 /* StockPriceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6C4BE37A2690913AD537C7E /* StockPriceView.swift */; };
+		F1A7DBF37EE432B87FDE95E0 /* StockPriceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8E8A49D33136A7F1C5A1EF /* StockPriceWidget.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		ADF83B7F0C589AD541809B73 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EA79165C0C9925E2CD33E08C;
+			remoteInfo = StockPriceWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B7DEAC22DBF0907C0D621E82 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				31BCFFCE3DEA058645404166 /* StockPriceWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		09425615D3FC5025238B3498 /* StockPriceWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StockPriceWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07F961A680F5B00A75B9A /* TabStocks.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TabStocks.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = TabStocks/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = TabStocks/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = TabStocks/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1BC186CA30AEA676BED4603D /* WidgetMarket.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetMarket.swift; sourceTree = "<group>"; };
 		3443FFCA7FB19C63FDDE1597 /* GoogleService-Info.plist */ = {isa = PBXFileReference; explicitFileType = text.plist; lastKnownFileType = text.plist; name = "GoogleService-Info.plist"; path = "TabStocks/GoogleService-Info.plist"; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-TabStocks.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TabStocks.debug.xcconfig"; path = "Target Support Files/Pods-TabStocks/Pods-TabStocks.debug.xcconfig"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-TabStocks.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TabStocks.release.xcconfig"; path = "Target Support Files/Pods-TabStocks/Pods-TabStocks.release.xcconfig"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = TabStocks/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = TabStocks/SceneDelegate.swift; sourceTree = "<group>"; };
+		768092512CA45674006654EE /* TabStocksPushRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TabStocksPushRegistration.swift; path = TabStocks/TabStocksPushRegistration.swift; sourceTree = "<group>"; };
+		768092532CA45674006654EE /* TabStocksPushRegistrationBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = TabStocksPushRegistrationBridge.m; path = TabStocks/TabStocksPushRegistrationBridge.m; sourceTree = "<group>"; };
 		79D63D2879BD60019E0C2AC8 /* Pods_TabStocks.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_TabStocks.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = TabStocks/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		AAB81ABE03EC4EEB33175D68 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D6C4BE37A2690913AD537C7E /* StockPriceView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StockPriceView.swift; sourceTree = "<group>"; };
+		DE8E8A49D33136A7F1C5A1EF /* StockPriceWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StockPriceWidget.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -42,6 +80,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5CE74B4792DAEAAA791A214D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -51,6 +96,8 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				761780EE2CA45674006654EF /* SceneDelegate.swift */,
+				768092512CA45674006654EE /* TabStocksPushRegistration.swift */,
+				768092532CA45674006654EE /* TabStocksPushRegistrationBridge.m */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
@@ -68,6 +115,18 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		5FFBFB335A7AA76BA504CDC2 /* StockPriceWidget */ = {
+			isa = PBXGroup;
+			children = (
+				1BC186CA30AEA676BED4603D /* WidgetMarket.swift */,
+				DE8E8A49D33136A7F1C5A1EF /* StockPriceWidget.swift */,
+				D6C4BE37A2690913AD537C7E /* StockPriceView.swift */,
+				AAB81ABE03EC4EEB33175D68 /* Info.plist */,
+			);
+			name = StockPriceWidget;
+			path = StockPriceWidget;
+			sourceTree = "<group>";
+		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
 			isa = PBXGroup;
 			children = (
@@ -83,6 +142,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				5FFBFB335A7AA76BA504CDC2 /* StockPriceWidget */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -93,6 +153,7 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* TabStocks.app */,
+				09425615D3FC5025238B3498 /* StockPriceWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -117,6 +178,7 @@
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
+				B7DEAC22DBF0907C0D621E82 /* Embed App Extensions */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */,
 				E235C05ADACE081382539298 /* [CP] Copy Pods Resources */,
@@ -128,6 +190,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				A258A1DE3718C039D52C13E6 /* PBXTargetDependency */,
 			);
 			name = TabStocks;
 			packageProductDependencies = (
@@ -136,6 +199,23 @@
 			productName = TabStocks;
 			productReference = 13B07F961A680F5B00A75B9A /* TabStocks.app */;
 			productType = "com.apple.product-type.application";
+		};
+		EA79165C0C9925E2CD33E08C /* StockPriceWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 170DE4ACB727131B9F49F13A /* Build configuration list for PBXNativeTarget "StockPriceWidget" */;
+			buildPhases = (
+				BD4C6F42FB4ECBC638B5A913 /* Sources */,
+				5CE74B4792DAEAAA791A214D /* Frameworks */,
+				23730EBEAD6149A9ECC48CAF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StockPriceWidget;
+			productName = StockPriceWidget;
+			productReference = 09425615D3FC5025238B3498 /* StockPriceWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -167,6 +247,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* TabStocks */,
+				EA79165C0C9925E2CD33E08C /* StockPriceWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -180,6 +261,14 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				1767044432104E9815195626 /* PrivacyInfo.xcprivacy in Resources */,
 				1C467EA36CF93B554EBA98C5 /* GoogleService-Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		23730EBEAD6149A9ECC48CAF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53BE72619BFC41E98C3472F5 /* Images.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -334,10 +423,31 @@
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */,
+				768092522CA45674006654EE /* TabStocksPushRegistration.swift in Sources */,
+				768092542CA45674006654EE /* TabStocksPushRegistrationBridge.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BD4C6F42FB4ECBC638B5A913 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				649E6AA726E4D9FD20BC0ACC /* WidgetMarket.swift in Sources */,
+				F1A7DBF37EE432B87FDE95E0 /* StockPriceWidget.swift in Sources */,
+				857FFB184B1915D1A2B593B5 /* StockPriceView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A258A1DE3718C039D52C13E6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = StockPriceWidget;
+			target = EA79165C0C9925E2CD33E08C /* StockPriceWidget */;
+			targetProxy = ADF83B7F0C589AD541809B73 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -348,7 +458,6 @@
 				CLANG_ENABLE_EXPLICIT_MODULES = NO;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = TabStocks/TabStocks.entitlements;
-				CURRENT_PROJECT_VERSION = 104;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = L28H25M8LS;
 				ENABLE_BITCODE = NO;
@@ -358,7 +467,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.4;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -387,7 +495,6 @@
 				CODE_SIGN_ENTITLEMENTS = TabStocks/TabStocks.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 104;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = L28H25M8LS;
 				INFOPLIST_FILE = TabStocks/Info.plist;
@@ -396,7 +503,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.4;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -412,6 +518,71 @@
 				TABSTOCKS_APNS_ENVIRONMENT = production;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		2B4AA3CF677A0126B731578E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_EXPLICIT_MODULES = NO;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = L28H25M8LS;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = StockPriceWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TabStocks;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.tabstocks.StockPriceWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		35ED86A40B3234013BC20DC8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_EXPLICIT_MODULES = NO;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = L28H25M8LS;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = StockPriceWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TabStocks;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.tabstocks.StockPriceWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "TabStocks Stock Price Widget App Store";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -446,6 +617,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 104;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
@@ -497,6 +669,7 @@
 					"\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\"",
 					"\"$(inherited)\"",
 				);
+				MARKETING_VERSION = 1.0.4;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_CFLAGS = (
@@ -551,6 +724,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				COPY_PHASE_STRIP = YES;
+				CURRENT_PROJECT_VERSION = 104;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
@@ -595,6 +769,7 @@
 					"\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\"",
 					"\"$(inherited)\"",
 				);
+				MARKETING_VERSION = 1.0.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				OTHER_CFLAGS = (
 					"$(inherited)",
@@ -625,6 +800,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		170DE4ACB727131B9F49F13A /* Build configuration list for PBXNativeTarget "StockPriceWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				35ED86A40B3234013BC20DC8 /* Release */,
+				2B4AA3CF677A0126B731578E /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

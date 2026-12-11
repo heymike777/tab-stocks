@@ -29,9 +29,12 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     reactNativeFactory?.devMenuConfiguration = devMenuConfiguration
     #endif
 
+    let notificationData = connectionOptions.notificationResponse?.notification.request.content.userInfo
+    let initialProperties = (notificationData?["assetMint"] as? String).map { ["initialAlertMint": $0] }
     reactNativeFactory?.startReactNative(
       withModuleName: "TabStocks",
       in: window,
+      initialProperties: initialProperties,
       connectionOptions: connectionOptions
     )
 

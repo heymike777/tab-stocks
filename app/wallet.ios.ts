@@ -10,6 +10,10 @@ export async function seekerAvailable() {
   return false;
 }
 
+export async function restoreWalletAddress(): Promise<Address | undefined> {
+  return undefined;
+}
+
 export async function connectWallet(): Promise<WalletSession> {
   return requireSeeker();
 }

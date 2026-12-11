@@ -18,7 +18,7 @@ import {
   signature,
 } from '@solana/kit';
 import { Platform } from 'react-native';
-import { WalletSubmissionUnknownError } from './walletTransaction';
+import { applyWalletSignature, WalletSubmissionUnknownError } from './walletTransaction';
 
 const chain = 'solana:mainnet';
 const identity = { name: 'TabStocks', uri: 'https://tabstocks.app', icon: 'assets/tabstocks-icon.png' };
@@ -27,14 +27,26 @@ export type WalletSession = { address: Address };
 
 let configuration: Promise<void> | undefined;
 
-export async function seekerAvailable() {
-  if (Platform.OS !== 'android') return false;
+function configureSeeker() {
   configuration ??= SeekerConnect.configure({ chain, identity }).catch(error => {
     configuration = undefined;
     throw error;
   });
-  await configuration;
+  return configuration;
+}
+
+export async function seekerAvailable() {
+  if (Platform.OS !== 'android') return false;
+  await configureSeeker();
   return (await SeekerConnect.walletAvailability()) === 'certified';
+}
+
+export async function restoreWalletAddress(): Promise<Address | undefined> {
+  if (Platform.OS !== 'android') return;
+  await configureSeeker();
+  const cached = await SeekerConnect.restore();
+  const account = cached?.accounts[0];
+  if (cached?.chain === chain && account) return address(account.address);
 }
 
 async function requireSeeker() {
@@ -94,18 +106,13 @@ export async function signWalletTransaction(session: WalletSession, encoded: str
   await requireSeeker();
   const payload = Uint8Array.from(getBase64Encoder().encode(encoded));
   const transaction = getTransactionDecoder().decode(payload);
+  if (!(session.address in transaction.signatures)) {
+    throw new Error('The quoted transaction does not include your Seeker account.');
+  }
   const [signed] = await SeekerConnect.signTransactions([payload]);
 
   if (!signed) throw new Error('Seeker Wallet returned no signed transaction.');
-  const decoded = getTransactionDecoder().decode(signed);
-  if (!decoded.signatures[session.address]?.some(byte => byte !== 0)) {
-    throw new Error('The connected Seeker account did not sign the transaction.');
-  }
-  if (decoded.messageBytes.length !== transaction.messageBytes.length ||
-    decoded.messageBytes.some((byte, index) => byte !== transaction.messageBytes[index])) {
-    throw new Error('Seeker Wallet returned a different transaction.');
-  }
-  return getBase64Decoder().decode(signed);
+  return getBase64Decoder().decode(await applyWalletSignature(transaction, signed, session.address));
 }
 
 export async function sendWalletSwap(session: WalletSession, encoded: string, minContextSlot: number) {
@@ -137,5 +144,6 @@ export async function sendWalletSwap(session: WalletSession, encoded: string, mi
 }
 
 export async function disconnectWallet() {
+  await configureSeeker();
   await SeekerConnect.disconnect();
 }

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TabStocks · Логотип и иконка</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f7f4;
+      --surface: #fff;
+      --ink: #101418;
+      --muted: #4e5b53;
+      --line: #e0e6e1;
+      --focus: #167953;
+      font-family: system-ui, sans-serif;
+    }
+    :root:has(#dark:checked) {
+      color-scheme: dark;
+      --paper: #101418;
+      --surface: #1b2425;
+      --ink: #f5f7f4;
+      --muted: #bacac0;
+      --line: #354442;
+      --focus: #62e0ab;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    main { max-width: 1160px; margin: auto; padding: 48px 24px; }
+    header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 20px; margin-bottom: 32px; }
+    h1 { margin: 0 0 4px; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: .98; letter-spacing: -.06em; }
+    header p { margin: 10px 0 0; color: var(--muted); }
+    label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; min-height: 36px; }
+    input { accent-color: var(--focus); }
+    section { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+    article { display: flex; flex-direction: column; border-radius: 18px; background: var(--surface); padding: 23px; }
+    h2 { margin: 0; font-size: 1.15rem; }
+    article p { color: var(--muted); margin: 5px 0 0; font-size: .9rem; min-height: 2.7em; }
+    .art { display: grid; place-items: center; gap: 16px; padding: 14px 0 21px; }
+    .mark { width: 106px; height: 106px; }
+    .lockup { width: min(100%, 220px); height: 44px; object-fit: contain; }
+    :root:has(#dark:checked) .ink { filter: brightness(0) invert(1); }
+    .exports { min-height: 80px; display: flex; align-items: center; gap: 14px; padding-top: 15px; border-top: 1px solid var(--line); }
+    .icon { width: 56px; height: 56px; border-radius: 13px; flex: none; }
+    .links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; font-size: .82rem; }
+    a { color: var(--ink); text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>TabStocks</h1>
+        <p>Шесть инвестиционных знаков и иконок</p>
+      </div>
+      <label><input id="dark" type="checkbox"> Тёмный фон</label>
+    </header>
+    <section aria-label="Варианты логотипа">
+      <article>
+        <h2>01 · Бычий рынок</h2>
+        <p>Бычьи рога образуют силуэт, а внутри видна стрелка роста.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-01-bull-mark.svg" alt="Знак «Бычий рынок»">
+          <img class="ink lockup" src="tabstocks-01-bull-logo.svg" alt="Знак «Бычий рынок» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-01-bull-app-icon.png" alt="Иконка «Бычий рынок»">
+          <div class="links">
+            <a href="tabstocks-01-bull-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-01-bull-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-01-bull-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>02 · Акция</h2>
+        <p>Ступени роста вырезаны внутри монеты со скошенной гранью.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-02-stock-coin-mark.svg" alt="Знак «Акция»">
+          <img class="ink lockup" src="tabstocks-02-stock-coin-logo.svg" alt="Знак «Акция» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-02-stock-coin-app-icon.png" alt="Иконка «Акция»">
+          <div class="links">
+            <a href="tabstocks-02-stock-coin-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-02-stock-coin-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-02-stock-coin-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>03 · Процент</h2>
+        <p>Диагональ знака процента собрана из ступеней.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-03-percent-mark.svg" alt="Знак «Процент»">
+          <img class="ink lockup" src="tabstocks-03-percent-logo.svg" alt="Знак «Процент» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-03-percent-app-icon.png" alt="Иконка «Процент»">
+          <div class="links">
+            <a href="tabstocks-03-percent-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-03-percent-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-03-percent-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>04 · Тикер</h2>
+        <p>Биржевая свеча входит в вырез вкладки TabStocks.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-04-ticker-mark.svg" alt="Знак «Тикер»">
+          <img class="ink lockup" src="tabstocks-04-ticker-logo.svg" alt="Знак «Тикер» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-04-ticker-app-icon.png" alt="Иконка «Тикер»">
+          <div class="links">
+            <a href="tabstocks-04-ticker-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-04-ticker-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-04-ticker-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>05 · Доля</h2>
+        <p>Сектор портфеля отделён и превращён в стрелку роста.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-05-allocation-mark.svg" alt="Знак «Доля»">
+          <img class="ink lockup" src="tabstocks-05-allocation-logo.svg" alt="Знак «Доля» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-05-allocation-app-icon.png" alt="Иконка «Доля»">
+          <div class="links">
+            <a href="tabstocks-05-allocation-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-05-allocation-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-05-allocation-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>06 · Выплата</h2>
+        <p>Знак доллара вырезан в сложенном сертификате.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-06-payout-mark.svg" alt="Знак «Выплата»">
+          <img class="ink lockup" src="tabstocks-06-payout-logo.svg" alt="Знак «Выплата» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-06-payout-app-icon.png" alt="Иконка «Выплата»">
+          <div class="links">
+            <a href="tabstocks-06-payout-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-06-payout-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-06-payout-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

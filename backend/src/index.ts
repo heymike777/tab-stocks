@@ -58,6 +58,25 @@ app.put('/v1/watchlist', async (req, res) => {
   await database().doc('watchlists/' + wallet).set({ mints });
   res.json({ mints });
 });
+app.patch('/v1/watchlist', async (req, res) => {
+  const wallet = await session(req.get('Authorization'));
+  const { add, remove } = z.object({
+    add: z.array(walletAddress).max(30), remove: z.array(walletAddress).max(30),
+  }).parse(req.body);
+  const additions = [...new Set(add)];
+  await Promise.all(additions.map(stock));
+  const removed = new Set(remove);
+  const db = database();
+  const ref = db.doc('watchlists/' + wallet);
+  const mints = await db.runTransaction(async tx => {
+    const previous: string[] = (await tx.get(ref)).get('mints') ?? [];
+    const updated = [...new Set([...previous, ...additions])].filter(mint => !removed.has(mint));
+    if (updated.length > 30) throw new HttpError(409, 'Watchlist is full');
+    tx.set(ref, { mints: updated });
+    return updated;
+  });
+  res.json({ mints });
+});
 
 const deviceToken = z.string().min(20).max(512).regex(/^[A-Za-z0-9_:=-]+$/);
 app.put('/v1/devices', async (req, res) => {

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_picker"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/widget_screen"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical">
+
+    <Button
+        android:id="@+id/widget_cancel"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:text="@android:string/cancel"
+        android:textAllCaps="false"
+        android:textColor="@color/widget_accent" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:accessibilityHeading="true"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/widget_picker_title"
+        android:textColor="@color/widget_text"
+        android:textSize="29sp" />
+
+    <EditText
+        android:id="@+id/widget_search"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginVertical="16dp"
+        android:background="@drawable/widget_stock_search"
+        android:hint="@string/widget_picker_search"
+        android:imeOptions="actionDone"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingHorizontal="14dp"
+        android:textColor="@color/widget_text"
+        android:textColorHint="@color/widget_muted"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/widget_picker_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="20dp"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/widget_muted"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/widget_picker_retry"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:text="@string/widget_picker_retry"
+        android:textAllCaps="false"
+        android:textColor="@color/widget_accent"
+        android:visibility="gone" />
+
+    <ListView
+        android:id="@+id/widget_picker_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@color/widget_border"
+        android:dividerHeight="1dp"
+        android:paddingHorizontal="20dp" />
+
+</LinearLayout>

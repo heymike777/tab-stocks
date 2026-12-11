@@ -6,6 +6,10 @@ const origin = 'https://tabstocks.app';
 const socialImage = `${origin}/assets/tabstocks-social.png`;
 const source = import.meta.dirname;
 const output = join(source, 'dist');
+const measurementId = (process.env.GA_MEASUREMENT_ID ?? '').trim();
+if (measurementId && !/^G-[A-Z0-9]+$/.test(measurementId)) {
+  throw new Error('GA_MEASUREMENT_ID must be a GA4 web measurement ID.');
+}
 const legalPages = [
   {
     slug: 'privacy',
@@ -49,7 +53,7 @@ function header(current) {
         ${groups}
         ${link('solana-seeker', current, 'The app')}
       </nav>
-      <a class="header-action" href="/#markets">Explore stocks</a>
+      <a class="header-action" href="/#markets" data-analytics-cta="header_explore_stocks">Explore stocks</a>
     </div>
   </header>`;
 }
@@ -67,6 +71,7 @@ function footer(current) {
         ${wordmark()}
         <p>Stocks and ETFs on Solana.</p>
         <ul>${legalPages.map(page => `<li>${link(page.slug, current)}</li>`).join('')}</ul>
+        ${measurementId ? '<button class="analytics-settings" type="button" data-analytics-settings>Analytics settings</button>' : ''}
       </div>
       ${columns}
     </div>
@@ -100,6 +105,7 @@ function renderPage({ slug = '', title, description, body, structuredData, home 
   <title>${escape(titleTag)}</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/navigation.js" defer></script>
+  ${measurementId ? `<script src="/analytics.js" data-measurement-id="${measurementId}" defer></script>` : ''}
   ${home ? '<script src="/market.js" defer></script>' : ''}
   ${structuredData ? `<script type="application/ld+json">${JSON.stringify(structuredData).replaceAll('<', '\\u003c')}</script>` : ''}
 </head>
@@ -108,6 +114,10 @@ function renderPage({ slug = '', title, description, body, structuredData, home 
   ${header(slug)}
   <main id="main" tabindex="-1">${body}</main>
   ${footer(slug)}
+  ${measurementId ? `<section class="analytics-banner" aria-label="Analytics preferences" hidden>
+    <div><h2>Help improve TabStocks</h2><p>Allow optional usage analytics to help us understand what you use.</p></div>
+    <div class="analytics-actions"><button type="button" data-analytics-choice="denied">No thanks</button><button type="button" data-analytics-choice="granted">Allow analytics</button></div>
+  </section>` : ''}
 </body>
 </html>
 `;
@@ -188,7 +198,7 @@ async function writePage(page) {
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-await Promise.all(['assets', '.well-known', 'styles.css', 'market.js', 'navigation.js'].map(file =>
+await Promise.all(['assets', '.well-known', 'styles.css', 'market.js', 'navigation.js', ...(measurementId ? ['analytics.js'] : [])].map(file =>
   cp(join(source, file), join(output, file), { recursive: true })));
 
 const home = await readFile(join(source, 'home.html'), 'utf8');
@@ -199,7 +209,7 @@ await writePage({
     <div class="container">
       <h2 id="guide-band-title">Explore the onchain stock market</h2>
       ${listing(['stocks-on-solana', 'read-onchain-stock-prices', 'sunrise'])}
-      <a class="text-link" href="/learn/">Browse all guides</a>
+      <a class="text-link" href="/learn/" data-analytics-cta="browse_guides">Browse all guides</a>
     </div>
   </section>`,
   home: true,

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TabStocks · Логотип и иконка</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f7f4;
+      --surface: #fff;
+      --ink: #101418;
+      --muted: #4e5b53;
+      --line: #e0e6e1;
+      --focus: #167953;
+      font-family: system-ui, sans-serif;
+    }
+    :root:has(#dark:checked) {
+      color-scheme: dark;
+      --paper: #101418;
+      --surface: #1b2425;
+      --ink: #f5f7f4;
+      --muted: #bacac0;
+      --line: #354442;
+      --focus: #62e0ab;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    main { max-width: 1160px; margin: auto; padding: 48px 24px; }
+    header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 20px; margin-bottom: 32px; }
+    h1 { margin: 0 0 4px; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: .98; letter-spacing: -.06em; }
+    header p { margin: 10px 0 0; color: var(--muted); }
+    label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; min-height: 36px; }
+    input { accent-color: var(--focus); }
+    section { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+    article { display: flex; flex-direction: column; border-radius: 18px; background: var(--surface); padding: 23px; }
+    h2 { margin: 0; font-size: 1.15rem; }
+    article p { color: var(--muted); margin: 5px 0 0; font-size: .9rem; min-height: 2.7em; }
+    .art { display: grid; place-items: center; gap: 16px; padding: 14px 0 21px; }
+    .mark { width: 106px; height: 106px; }
+    .lockup { width: min(100%, 220px); height: 44px; object-fit: contain; }
+    :root:has(#dark:checked) .ink { filter: brightness(0) invert(1); }
+    .exports { min-height: 80px; display: flex; align-items: center; gap: 14px; padding-top: 15px; border-top: 1px solid var(--line); }
+    .icon { width: 56px; height: 56px; border-radius: 13px; flex: none; }
+    .links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; font-size: .82rem; }
+    a { color: var(--ink); text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>TabStocks</h1>
+        <p>Шесть логотипов и иконок</p>
+      </div>
+      <label><input id="dark" type="checkbox"> Тёмный фон</label>
+    </header>
+    <section aria-label="Варианты логотипа">
+      <article>
+        <h2>J · Вес</h2>
+        <p>Четыре круга показывают разный вес активов в портфеле.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-j-weight-mark.svg" alt="Знак «Вес»">
+          <img class="ink lockup" src="tabstocks-j-weight-logo.svg" alt="Знак «Вес» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-j-weight-app-icon.png" alt="Иконка «Вес»">
+          <div class="links">
+            <a href="tabstocks-j-weight-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-j-weight-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-j-weight-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>K · Раскладка</h2>
+        <p>Три модуля складываются в структуру портфеля.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-k-allocation-mark.svg" alt="Знак «Раскладка»">
+          <img class="ink lockup" src="tabstocks-k-allocation-logo.svg" alt="Знак «Раскладка» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-k-allocation-app-icon.png" alt="Иконка «Раскладка»">
+          <div class="links">
+            <a href="tabstocks-k-allocation-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-k-allocation-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-k-allocation-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>L · Резерв</h2>
+        <p>Два круглых просвета обозначают резерв внутри общей позиции.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-l-reserve-mark.svg" alt="Знак «Резерв»">
+          <img class="ink lockup" src="tabstocks-l-reserve-logo.svg" alt="Знак «Резерв» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-l-reserve-app-icon.png" alt="Иконка «Резерв»">
+          <div class="links">
+            <a href="tabstocks-l-reserve-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-l-reserve-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-l-reserve-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>M · Вклад</h2>
+        <p>Цельная форма расширяется к основанию, как капитал при регулярных взносах.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-m-contribution-mark.svg" alt="Знак «Вклад»">
+          <img class="ink lockup" src="tabstocks-m-contribution-logo.svg" alt="Знак «Вклад» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-m-contribution-app-icon.png" alt="Иконка «Вклад»">
+          <div class="links">
+            <a href="tabstocks-m-contribution-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-m-contribution-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-m-contribution-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>N · Вход</h2>
+        <p>Круглая доля входит в выемку на грани.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-n-entry-mark.svg" alt="Знак «Вход»">
+          <img class="ink lockup" src="tabstocks-n-entry-logo.svg" alt="Знак «Вход» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-n-entry-app-icon.png" alt="Иконка «Вход»">
+          <div class="links">
+            <a href="tabstocks-n-entry-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-n-entry-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-n-entry-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+      <article>
+        <h2>O · Лот</h2>
+        <p>Три шестиугольника собирают несколько позиций в одну группу.</p>
+        <div class="art">
+          <img class="ink mark" src="tabstocks-o-lot-mark.svg" alt="Знак «Лот»">
+          <img class="ink lockup" src="tabstocks-o-lot-logo.svg" alt="Знак «Лот» с названием TabStocks">
+        </div>
+        <div class="exports">
+          <img class="icon" src="tabstocks-o-lot-app-icon.png" alt="Иконка «Лот»">
+          <div class="links">
+            <a href="tabstocks-o-lot-logo.svg" download>Логотип SVG</a>
+            <a href="tabstocks-o-lot-mark.png" download>Знак PNG</a>
+            <a href="tabstocks-o-lot-app-icon.png" download>Иконка PNG</a>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

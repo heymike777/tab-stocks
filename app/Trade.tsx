@@ -7,6 +7,7 @@ import { StockLogo } from './StockLogo';
 import { sendWalletSwap, type WalletSession } from './wallet';
 import { readWalletBalances, tokenIcons, waitForSwapConfirmation } from './walletBalances';
 import { WalletSubmissionUnknownError } from './walletTransaction';
+import { track } from './analytics';
 
 const maxAmount = 18446744073709551615n;
 const quoteDelay = 500;
@@ -209,6 +210,7 @@ export function Trade({ stock, side, session, token, pending, run, onEdit, onSes
     const currentRequest = request;
 
     async function loadQuote() {
+      track('swap_quote_requested', { side });
       try {
         let meta = verifiedPrecision.current;
         if (meta?.mint !== stock.mint) {
@@ -229,8 +231,10 @@ export function Trade({ stock, side, session, token, pending, run, onEdit, onSes
         if (signal.aborted) return;
         const validated = validateQuote(order, currentRequest, buy ? meta.decimals : currentRequest.assetDecimals);
         setQuoteResult({ request: currentRequest, quote: validated });
+        track('swap_quote_received', { side });
       } catch (error) {
         if (signal.aborted) return;
+        track('swap_failed', { side, stage: 'quote' });
         if (error instanceof ApiError && error.status === 401) {
           onSessionExpired();
           return;
@@ -245,7 +249,7 @@ export function Trade({ stock, side, session, token, pending, run, onEdit, onSes
 
     const timer = setTimeout(loadQuote, quoteDelay);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [request, stock.mint, buy, onSessionExpired]);
+  }, [request, stock.mint, side, buy, onSessionExpired]);
 
   useEffect(() => {
     if (!quote || pending) return;
@@ -299,15 +303,18 @@ export function Trade({ stock, side, session, token, pending, run, onEdit, onSes
     if (!quote) return;
     if (Date.now() >= quote.expires) {
       setQuoteRevision(current => current + 1);
+      track('swap_failed', { side, stage: 'expired' });
       return;
     }
     let submitted: Signature;
     try {
       submitted = await sendWalletSwap(session, quote.transaction, quote.minContextSlot);
     } catch (error) {
+      track('swap_failed', { side, stage: 'sign' });
       if (error instanceof WalletSubmissionUnknownError) setStatus('uncertain');
       throw error;
     }
+    track('swap_signed', { side });
     setSignature(submitted);
     setStatus('submitted');
     await checkConfirmation(submitted);
@@ -317,8 +324,10 @@ export function Trade({ stock, side, session, token, pending, run, onEdit, onSes
     const result = await waitForSwapConfirmation(submitted);
     setStatus(result);
     if (result === 'failed') {
+      track('swap_failed', { side, stage: 'execute' });
       refreshBalances();
     } else if (result === 'confirmed') {
+      track('swap_confirmed', { side });
       setAmount('');
       refreshBalances();
     }

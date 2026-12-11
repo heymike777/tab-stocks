@@ -19,7 +19,11 @@ function showAssets(selectedButton) {
 }
 
 for (const button of buttons) {
-  button.addEventListener('click', () => showAssets(button));
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    showAssets(button);
+    window.dispatchEvent(new CustomEvent('tabstocks:market-filter', { detail: button.value }));
+  });
 }
 
 filters.hidden = false;

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_screen">#0D1318</color>
+    <color name="widget_text">#F5F7FA</color>
+    <color name="widget_muted">#A1AFB9</color>
+    <color name="widget_accent">#7DE7BC</color>
+    <color name="widget_border">#2C3B44</color>
+    <dimen name="widget_corner_radius">20dp</dimen>
+    <dimen name="widget_max_height">200dp</dimen>
+    <string name="widget_price_chart">Price &amp; Chart</string>
+    <string name="widget_description">Track a stock’s latest price and 7-day chart.</string>
+    <string name="widget_choose_stock">Choose stock</string>
+    <string name="widget_price_unavailable">Price unavailable</string>
+    <string name="widget_chart_unavailable">Chart unavailable</string>
+    <string name="widget_change_24h">%1$s · 24h</string>
+    <string name="widget_last_quote">Last quote %1$s</string>
+    <string name="widget_period">7D</string>
+    <string name="widget_chart_accessibility">7-day price chart, %1$s</string>
+    <string name="widget_picker_title">Choose a stock</string>
+    <string name="widget_picker_search">Search by name or ticker</string>
+    <string name="widget_picker_loading">Loading stocks…</string>
+    <string name="widget_picker_unavailable">Could not load stocks. Check your connection.</string>
+    <string name="widget_picker_no_matches">No matching stocks.</string>
+    <string name="widget_picker_retry">Retry</string>
+    <style name="WidgetStockPickerTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/widget_screen</item>
+        <item name="android:colorAccent">@color/widget_accent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
