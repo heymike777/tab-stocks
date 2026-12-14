@@ -199,7 +199,7 @@ test('refreshes Stocks silently on resume and shows the indicator for a manual p
     stocks: [{ mint, ticker: 'NVDAx', name: 'NVIDIA xStock', assetType: 'stock', issuer: 'xStocks',
       priceUsd: 120, change24h: 1.2, volume24hUsd: 25 }],
   };
-  const updated = { ...snapshot, stocks: [{ ...snapshot.stocks[0], priceUsd: 123 }] };
+  const updated = { ...snapshot, source: 'CoinGecko / GeckoTerminal', stocks: [{ ...snapshot.stocks[0], priceUsd: 123 }] };
   let finishRefresh: (value: MarketSnapshot) => void;
   const pendingSnapshot = () => new Promise<MarketSnapshot>(resolve => { finishRefresh = resolve; });
   const markets = jest.spyOn(api, 'markets')
@@ -214,6 +214,8 @@ test('refreshes Stocks silently on resume and shows the indicator for a manual p
     const root = app!.root;
     const list = root.findByType(FlatList);
     const control = () => list.props.refreshControl.props;
+    const sourceCredit = () => root.findByType(BoardHeader).findAllByType(Text)
+      .find(node => node.props.accessibilityRole === 'link')?.props.children;
     const [, changeState] = appState.mock.calls.find(([event]) => event === 'change')!;
     const resume = () => {
       changeState('background');
@@ -225,8 +227,10 @@ test('refreshes Stocks silently on resume and shows the indicator for a manual p
     expect(markets).toHaveBeenCalledTimes(2);
     expect(control().refreshing).toBe(false);
     expect(list.props.data).toEqual(snapshot.stocks);
+    expect(sourceCredit()).toBe('Market data by CoinGecko');
     await ReactTestRenderer.act(async () => { finishRefresh(updated); });
     expect(list.props.data).toEqual(updated.stocks);
+    expect(sourceCredit()).toBe('Market data by GeckoTerminal (CoinGecko)');
 
     await ReactTestRenderer.act(async () => { resume(); });
     expect(markets).toHaveBeenCalledTimes(3);
@@ -877,7 +881,7 @@ test('applies asset type and provider from a single Stocks popup, with search, c
 
     expect(visible()).toHaveLength(rows.length);
     expect(header().findByType(Image).props.accessibilityLabel).toBe('TabStocks');
-    expect(header().findAllByType(Text)).toHaveLength(0);
+    expect(header().findAllByType(Text).map(node => node.props.children)).toEqual(['Market data by CoinGecko']);
     expect(filterButton().props.accessibilityValue.text).toBe('No active filters');
     const cardText = root.findAllByType(Text).map(node => node.props.children);
     expect(cardText.filter(label => label === 'NVIDIA')).toHaveLength(4);

@@ -658,6 +658,7 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
               <BoardHeader
                 query={query}
                 filters={filters}
+                source={cards.length > 0 ? market?.source : undefined}
                 onSearch={setQuery}
                 onFilters={next => {
                   setFilters(next);

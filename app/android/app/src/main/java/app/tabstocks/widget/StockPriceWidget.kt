@@ -100,19 +100,40 @@ class StockPriceWidget : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_status, status)
             }
 
-            if (quote.history.size >= 2) {
+            val hasChart = quote.history.size >= 2
+            if (hasChart) {
                 val move = (quote.history.last() - quote.history.first()) / quote.history.first()
                 val color = colorFor(move)
                 views.setViewVisibility(R.id.widget_chart, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_period, View.VISIBLE)
                 views.setViewVisibility(R.id.widget_chart_status, View.GONE)
                 views.setImageViewBitmap(R.id.widget_chart, sparkline(quote.history, color))
                 views.setContentDescription(R.id.widget_chart, context.getString(R.string.widget_chart_accessibility, percent(move)))
             } else {
                 views.setTextViewText(R.id.widget_chart_status, context.getString(R.string.widget_chart_unavailable))
             }
+            val chartSource = quote.historySource.takeIf { hasChart }
+            val source = quote.priceSource.takeIf { price != null } ?: chartSource
+            val separateChartSource = chartSource?.takeUnless { it == source }
+            val showSource = price != null || hasChart
+            views.setViewVisibility(R.id.widget_source, if (showSource) View.VISIBLE else View.GONE)
+            if (showSource) {
+                val label = source?.label ?: context.getString(R.string.widget_legacy_sources)
+                val url = source?.url ?: "https://brand.coingecko.com/resources/attribution-guide"
+                views.setTextViewText(R.id.widget_source, context.getString(R.string.widget_source, label))
+                views.setOnClickPendingIntent(R.id.widget_source, sourceLink(context, id, url))
+            }
+            views.setViewVisibility(R.id.widget_period, if (hasChart) View.VISIBLE else View.GONE)
+            views.setTextViewText(R.id.widget_period, separateChartSource?.let {
+                context.getString(R.string.widget_chart_source, it.label)
+            } ?: context.getString(R.string.widget_period))
+            views.setOnClickPendingIntent(R.id.widget_period, separateChartSource?.let { sourceLink(context, id, it.url) })
             manager.updateAppWidget(id, fitToHost(context, views, options))
         }
+
+        private fun sourceLink(context: Context, id: Int, url: String) = PendingIntent.getActivity(
+            context, id, Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         @Suppress("DEPRECATION")
         private fun fitToHost(context: Context, views: RemoteViews, options: Bundle): RemoteViews {

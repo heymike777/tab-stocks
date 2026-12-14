@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Stock } from './api';
-import { Action, colors, ui, usd } from './interface';
+import { Action, Attribution, colors, ui, usd } from './interface';
 import { Popup } from './Popup';
 import { StockLogo } from './StockLogo';
 
@@ -40,9 +40,10 @@ export function filterStocks(stocks: Stock[], query: string, { category, provide
 
 const shortUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
-export function BoardHeader({ query, filters, onSearch, onFilters }: {
+export function BoardHeader({ query, filters, source, onSearch, onFilters }: {
   query: string;
   filters: MarketFilters;
+  source?: string;
   onSearch: (text: string) => void;
   onFilters: (filters: MarketFilters) => void;
 }) {
@@ -81,6 +82,7 @@ export function BoardHeader({ query, filters, onSearch, onFilters }: {
         </View>
         <StockFilter filters={filters} onApply={onFilters} />
       </View>
+      {source && <Attribution source={source} />}
     </View>
   );
 }

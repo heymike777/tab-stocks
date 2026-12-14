@@ -13,6 +13,16 @@ import java.util.Locale
 
 internal val stockMintPattern = Regex("[1-9A-HJ-NP-Za-km-z]{32,44}")
 
+internal enum class WidgetMarketSource(val label: String, val url: String) {
+    GECKO_TERMINAL("GeckoTerminal", "https://www.geckoterminal.com"),
+    COIN_GECKO("CoinGecko", "https://www.coingecko.com");
+
+    companion object {
+        // The API includes both names when GeckoTerminal supplies the market data.
+        fun read(value: String) = entries.firstOrNull { value.contains(it.label) }
+    }
+}
+
 internal data class WidgetQuote(
     val mint: String,
     val ticker: String,
@@ -23,6 +33,8 @@ internal data class WidgetQuote(
     val quoteTime: Long,
     val stale: Boolean,
     val history: List<Double>,
+    val priceSource: WidgetMarketSource?,
+    val historySource: WidgetMarketSource?,
 ) {
     val subtitle get() = listOf(name, issuer).filter(String::isNotBlank).joinToString(" · ")
 
@@ -36,9 +48,16 @@ internal data class WidgetQuote(
         .put("quoteTime", quoteTime)
         .put("stale", stale)
         .put("trend7d", JSONArray(history))
+        .put("priceSource", priceSource?.label)
+        .put("historySource", historySource?.label)
 
     companion object {
-        fun read(stock: JSONObject, snapshotTime: Long = 0, snapshotStale: Boolean = false): WidgetQuote? {
+        fun read(
+            stock: JSONObject,
+            snapshotTime: Long = 0,
+            snapshotStale: Boolean = false,
+            snapshotSource: WidgetMarketSource? = null,
+        ): WidgetQuote? {
             val mint = stock.optString("mint")
             val ticker = stock.optString("ticker")
             if (!stockMintPattern.matches(mint) || ticker.isBlank()) return null
@@ -54,6 +73,8 @@ internal data class WidgetQuote(
                 stock.optLong("quoteTime", apiTime(stock.optString("priceUpdatedAt")) ?: snapshotTime),
                 stock.optBoolean("stale", snapshotStale),
                 history,
+                WidgetMarketSource.read(stock.optString("priceSource")) ?: snapshotSource,
+                WidgetMarketSource.read(stock.optString("historySource")) ?: snapshotSource,
             )
         }
     }
@@ -112,15 +133,16 @@ internal object WidgetMarket {
             val close = candle.optDouble(4)
             close.takeIf { candle.optLong(0) in start..end && it.isFinite() && it > 0 }
         }
-        return stock.copy(history = points)
+        return stock.copy(history = points, historySource = WidgetMarketSource.read(chart.optString("source")))
     }
 
     private fun parseCatalog(json: JSONObject): List<WidgetQuote> {
         val snapshotTime = apiTime(json.optString("fetchedAt")) ?: 0
         val stale = json.optBoolean("stale")
+        val source = WidgetMarketSource.read(json.optString("source"))
         val stocks = json.getJSONArray("stocks")
         return (0 until stocks.length()).mapNotNull { index ->
-            stocks.optJSONObject(index)?.let { WidgetQuote.read(it, snapshotTime, stale) }
+            stocks.optJSONObject(index)?.let { WidgetQuote.read(it, snapshotTime, stale, source) }
         }
     }
 

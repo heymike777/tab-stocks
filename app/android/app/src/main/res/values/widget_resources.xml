@@ -15,6 +15,9 @@
     <string name="widget_change_24h">%1$s · 24h</string>
     <string name="widget_last_quote">Last quote %1$s</string>
     <string name="widget_period">7D</string>
+    <string name="widget_source">Source: %1$s</string>
+    <string name="widget_legacy_sources">CoinGecko / GeckoTerminal</string>
+    <string name="widget_chart_source">7D · %1$s</string>
     <string name="widget_chart_accessibility">7-day price chart, %1$s</string>
     <string name="widget_picker_title">Choose a stock</string>
     <string name="widget_picker_search">Search by name or ticker</string>
