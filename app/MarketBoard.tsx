@@ -16,6 +16,7 @@ export const defaultMarketFilters: MarketFilters = { category: 'All' };
 
 const assetNames = new Map([
   ['nvidia', 'NVIDIA'],
+  ['alphabet-class-a', 'Alphabet Class A'],
   ['invesco-qqq-etf', 'Invesco QQQ Trust'],
   ['spdr-s-p-500-etf-trust', 'SPDR S&P 500'],
 ]);
@@ -26,19 +27,80 @@ export function displayStockName(stock: Stock) {
   return assetName ?? (stock.name.trim().replace(tokenNameSuffix, '') || stock.ticker);
 }
 
-export function filterStocks(stocks: Stock[], query: string, { category, provider }: MarketFilters) {
+export function filterStocks(stocks: Stock[], query: string, filters: MarketFilters) {
   const term = query.trim().toLowerCase();
-  const issuer = provider?.toLowerCase();
-  return stocks.filter(stock => {
-    if (issuer && stock.issuer?.trim().toLowerCase() !== issuer) return false;
+  return stocks.filter(stock => matchesFilters(stock, filters) && matchesQuery(stock, term));
+}
+
+function matchesFilters(stock: Stock, { category, provider }: MarketFilters) {
+  if (provider && stock.issuer?.trim().toLowerCase() !== provider.toLowerCase()) return false;
+  const type = stock.assetType?.toLowerCase();
+  return category === 'All' || type === (category === 'Stocks' ? 'stock' : 'etf');
+}
+
+function matchesQuery(stock: Stock, term: string) {
+  return !term || [stock.ticker, stock.name, stock.issuer, displayStockName(stock)]
+    .some(text => text?.toLowerCase().includes(term));
+}
+
+function underlyingTicker(stock: Stock) {
+  const ticker = stock.ticker.trim().toUpperCase();
+  switch (stock.issuer?.trim().toLowerCase()) {
+    case 'xstocks': return ticker.replace(/(.)X$/, '$1');
+    case 'ondo finance': return ticker.replace(/(.)ON$/, '$1');
+    case 'backpack securities':
+    case 'securitize': return ticker;
+    default: return undefined;
+  }
+}
+
+export type MarketCard = { key: string; ticker: string; name: string; quote: Stock; listings: Stock[] };
+
+export function marketCards(stocks: Stock[], query: string, filters: MarketFilters): MarketCard[] {
+  const entries = stocks.map(stock => {
     const type = stock.assetType?.toLowerCase();
-    if (category === 'Stocks' && type !== 'stock') return false;
-    if (category === 'ETFs' && type !== 'etf') return false;
-    return !term || [stock.ticker, stock.name, stock.issuer, displayStockName(stock)].some(text => text?.toLowerCase().includes(term));
+    const ticker = underlyingTicker(stock);
+    const symbol = (type === 'stock' || type === 'etf') && ticker ? `${type}:${ticker}` : undefined;
+    const asset = stock.assetId && type ? `${type}:asset:${stock.assetId}` : undefined;
+    return { stock, ticker, symbol, asset };
+  });
+  const idsBySymbol = new Map<string, Set<string>>();
+  for (const { symbol, asset } of entries) {
+    if (!symbol || !asset) continue;
+    const ids = idsBySymbol.get(symbol) ?? new Set<string>();
+    ids.add(asset);
+    idsBySymbol.set(symbol, ids);
+  }
+
+  const groups = new Map<string, { ticker: string; stocks: Stock[] }>();
+  for (const { stock, ticker, symbol, asset } of entries) {
+    const linkedIds = symbol ? idsBySymbol.get(symbol) : undefined;
+    // Keep an unverified listing separate when its symbol maps to conflicting asset IDs.
+    const matchingAsset = linkedIds?.size === 1 ? linkedIds.values().next().value : undefined;
+    const key = asset ?? matchingAsset ?? (linkedIds ? undefined : symbol) ?? `mint:${stock.mint}`;
+    const group = groups.get(key);
+    if (group) group.stocks.push(stock);
+    else groups.set(key, { ticker: ticker ?? stock.ticker, stocks: [stock] });
+  }
+
+  const term = query.trim().toLowerCase();
+  return [...groups].flatMap(([key, group]) => {
+    const listings = group.stocks.filter(stock => matchesFilters(stock, filters));
+    if (!listings.length || (term && !group.ticker.toLowerCase().includes(term) && !listings.some(stock => matchesQuery(stock, term)))) return [];
+
+    const knownName = group.stocks.map(stock => assetNames.get(stock.assetId ?? '')).find(Boolean);
+    const names = group.stocks.map(displayStockName);
+    const name = knownName ?? names.find(value => value.toUpperCase() !== group.ticker) ?? names[0];
+    // Keep the price and sparkline from the same listing. Use reported volume to choose among priced listings.
+    const quote = listings.reduce((best, stock) => stock.priceUsd != null &&
+      (best.priceUsd == null || (stock.volume24hUsd ?? -1) > (best.volume24hUsd ?? -1)) ? stock : best);
+    return [{ key, ticker: group.ticker, name, quote, listings }];
   });
 }
 
 const shortUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+export const stockPrice = (price: number | null) => price == null ? '—' : (price >= 1 ? shortUsd : usd).format(price);
+export const stockChange = (change: number | null) => change == null ? '—' : `${change > 0 ? '+' : ''}${change.toFixed(2)}%`;
 
 export function BoardHeader({ query, filters, source, onSearch, onFilters }: {
   query: string;
@@ -180,36 +242,49 @@ function StockFilter({ filters, onApply }: { filters: MarketFilters; onApply: (f
   );
 }
 
-export const StockCard = memo(function Card({ stock, onOpen, onQuickActions }: {
+export const StockCard = memo(function Card({ stock, group, onOpen, onQuickActions }: {
   stock: Stock;
-  onOpen: (mint: string) => void;
-  onQuickActions?: (stock: Stock) => void;
+  group?: MarketCard;
+  onOpen: (stock: Stock, group?: MarketCard) => void;
+  onQuickActions?: (stock: Stock, group?: MarketCard) => void;
 }) {
   const change = stock.change24h;
-  const changeText = change == null ? '—' : (change > 0 ? '+' : '') + change.toFixed(2) + '%';
-  const displayPrice = stock.priceUsd == null ? '—' : (stock.priceUsd >= 1 ? shortUsd : usd).format(stock.priceUsd);
+  const changeText = stockChange(change);
+  const displayPrice = stockPrice(stock.priceUsd);
   const name = displayStockName(stock);
   const quote = displayPrice + ', 24h change ' + changeText;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={stock.ticker + ', ' + name}
+      accessibilityLabel={group ? `${group.name}, ${group.ticker}, ${group.listings.length} listings` : `${stock.ticker}, ${name}`}
+      accessibilityHint={group ? 'Choose a stock provider' : undefined}
       accessibilityValue={{ text: stock.issuer ? quote + ', provider ' + stock.issuer : quote }}
       accessibilityActions={onQuickActions ? [{ name: 'quickActions', label: 'Quick actions' }] : undefined}
       onAccessibilityAction={event => {
-        if (event.nativeEvent.actionName === 'quickActions') onQuickActions?.(stock);
+        if (event.nativeEvent.actionName === 'quickActions') onQuickActions?.(stock, group);
       }}
-      onPress={() => onOpen(stock.mint)}
-      onLongPress={onQuickActions ? () => onQuickActions(stock) : undefined}
+      onPress={() => onOpen(stock, group)}
+      onLongPress={onQuickActions ? () => onQuickActions(stock, group) : undefined}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >
       <View style={styles.cardHeader}>
         <StockLogo stock={stock} />
         <View style={styles.tokenIdentity}>
-          <Text numberOfLines={1} style={styles.ticker}>{stock.ticker}</Text>
-          <Text numberOfLines={1} style={styles.instrumentName}>{name}</Text>
+          <Text numberOfLines={1} style={styles.ticker}>{group?.name ?? stock.ticker}</Text>
+          <View style={styles.instrumentMeta}>
+            <Text numberOfLines={1} style={styles.instrumentName}>{group?.ticker ?? name}</Text>
+            {group && (
+              <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.listingCount}>
+                <Text style={styles.listingCountLabel}>{group.listings.length}</Text>
+                <View style={styles.listingChevron} />
+              </View>
+            )}
+          </View>
         </View>
       </View>
+      {group && stock.issuer && stock.priceUsd != null && (
+        <Text numberOfLines={1} style={styles.instrumentName}>Quote · {stock.issuer}</Text>
+      )}
       <Sparkline prices={stock.trend7d} />
       <View style={styles.quote}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.cardPrice}>{displayPrice}</Text>
@@ -350,7 +425,7 @@ const styles = StyleSheet.create({
   providerRadioSelected: { borderColor: colors.green },
   providerDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green },
   card: {
-    minHeight: 126, backgroundColor: colors.panel, borderRadius: 16,
+    flexGrow: 1, minHeight: 126, backgroundColor: colors.panel, borderRadius: 16,
     borderWidth: 1, borderColor: '#293842', padding: 10, gap: 8,
   },
   cardPressed: { backgroundColor: '#213339', borderColor: '#4b7566' },
@@ -358,7 +433,11 @@ const styles = StyleSheet.create({
   skeletonIcon: { width: 31, height: 31, borderRadius: 10 },
   tokenIdentity: { flex: 1, minWidth: 0 },
   ticker: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  instrumentName: { color: colors.muted, fontSize: 12 },
+  instrumentMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  listingCount: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6, borderRadius: 6, backgroundColor: '#253944' },
+  listingCountLabel: { color: colors.text, fontSize: 11, fontWeight: '700' },
+  listingChevron: { width: 5, height: 5, marginTop: -2, borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.muted, transform: [{ rotate: '45deg' }] },
+  instrumentName: { flexShrink: 1, color: colors.muted, fontSize: 12 },
   trend: { height: trendHeight, overflow: 'hidden' },
   trendGrid: {
     position: 'absolute', left: 0, right: 0, top: 8, bottom: 8, borderTopWidth: StyleSheet.hairlineWidth,

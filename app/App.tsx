@@ -8,9 +8,10 @@ import { AddAlertIcon, AlertComposer, AlertList } from './AlertForm';
 import { api, ApiError, type AlertInput, type MarketSnapshot, type PriceAlert, type Stock } from './api';
 import { BottomTabs, type Tab } from './BottomTabs';
 import { Action, Attribution, colors, errorMessage, Message, ui, WatchlistIcon } from './interface';
-import { BoardHeader, defaultMarketFilters, displayStockName, filterStocks, type MarketFilters, StockCard } from './MarketBoard';
+import { BoardHeader, defaultMarketFilters, displayStockName, marketCards, type MarketCard, type MarketFilters, StockCard } from './MarketBoard';
 import { MarketChart } from './Markets';
 import { Notifications } from './Notifications';
+import { ProviderPicker } from './ProviderPicker';
 import { track, trackScreen, useAnalyticsPreference } from './analytics';
 import { AnalyticsSetting } from './AnalyticsOptions';
 import { StocksLoading } from './StocksLoading';
@@ -35,6 +36,7 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
   const [selectedMint, setSelectedMint] = useState<string>();
   const [linkedMint, setLinkedMint] = useState(initialAlertMint);
   const [stockSheet, setStockSheet] = useState<OpenStockSheet>();
+  const [providerChoice, setProviderChoice] = useState<{ key: string; mode: 'detail' | 'actions' }>();
   const [alertComposer, setAlertComposer] = useState<{ stock?: Stock }>();
   const [guestAlertsRequested, setGuestAlertsRequested] = useState(false);
   const [market, setMarket] = useState<MarketSnapshot>();
@@ -53,7 +55,7 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
   const [pending, setPending] = useState('');
   const [actionError, setActionError] = useState('');
   const inFlight = useRef(false);
-  const scroll = useRef<FlatList<Stock>>(null);
+  const scroll = useRef<FlatList<MarketCard>>(null);
   const reduceMotion = useReduceMotion();
   const analytics = useAnalyticsPreference();
   const analyticsEnabled = analytics.preference === 'enabled';
@@ -77,7 +79,7 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
   const seekerReady = isAndroid && seeker === 'available';
   const portfolioAddress = session?.address ?? savedWalletAddress;
   const tradeSide = stockSheet?.mode === 'actions' ? undefined : stockSheet?.mode;
-  const screen = tradeSide ? 'Trade' : stockSheet ? 'Stock quick actions' : alertComposer ? 'New price alert' : selectedMint ? 'Stock detail' : tab;
+  const screen = tradeSide ? 'Trade' : stockSheet ? 'Stock quick actions' : providerChoice ? 'Stock provider picker' : alertComposer ? 'New price alert' : selectedMint ? 'Stock detail' : tab;
   const ticker = selectedStock?.ticker;
   const assetType = selectedStock?.assetType;
   const hasSearch = Boolean(query.trim());
@@ -207,6 +209,7 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
     Keyboard.dismiss();
     setActionError('');
     setStockSheet(undefined);
+    setProviderChoice(undefined);
     setAlertComposer(undefined);
     setSelectedMint(mint);
   }, []);
@@ -218,6 +221,19 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
     setStockSheet({ stock, mode: 'actions' });
     track('stock_quick_actions_opened');
   }, []);
+
+  const openMarketCard = useCallback((stock: Stock, group?: MarketCard) => {
+    if (!group) return openAsset(stock.mint);
+    Keyboard.dismiss();
+    setProviderChoice({ key: group.key, mode: 'detail' });
+  }, [openAsset]);
+
+  const openMarketActions = useCallback((stock: Stock, group?: MarketCard) => {
+    if (inFlight.current) return;
+    if (!group) return openQuickActions(stock);
+    Keyboard.dismiss();
+    setProviderChoice({ key: group.key, mode: 'actions' });
+  }, [openQuickActions]);
 
   useEffect(() => {
     let active = true;
@@ -415,18 +431,23 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
   const walletTab = isAndroid && !inlineDetail && tab === 'Wallet';
   const tabShowsQuotes = stocksTab || watchlistTab || inlineDetail || (walletTab && Boolean(portfolioAddress));
   const showsQuotes = tabShowsQuotes || Boolean(selectedMint);
-  const cards = useMemo(() => {
+  const cards = useMemo<MarketCard[]>(() => {
     const stocks = market?.stocks ?? [];
-    if (stocksTab) return filterStocks(stocks, query, filters);
+    if (stocksTab) return marketCards(stocks, query, filters);
     if (watchlistTab && watchlist) {
       const byMint = new Map(stocks.map(stock => [stock.mint, stock]));
       return watchlist.flatMap(mint => {
         const stock = byMint.get(mint);
-        return stock ? [stock] : [];
+        return stock ? [{ key: mint, ticker: stock.ticker, name: displayStockName(stock), quote: stock, listings: [stock] }] : [];
       });
     }
     return [];
   }, [filters, market, query, stocksTab, watchlist, watchlistTab]);
+  const providerCard = providerChoice && cards.find(card => card.key === providerChoice.key);
+
+  useEffect(() => {
+    if (providerChoice && !providerCard) setProviderChoice(undefined);
+  }, [providerChoice, providerCard]);
 
   useEffect(() => {
     if (!showsQuotes) return;
@@ -448,6 +469,7 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
     if (!isAndroid && next === 'Wallet') return;
     setSelectedMint(undefined);
     setStockSheet(undefined);
+    setProviderChoice(undefined);
     setAlertComposer(undefined);
     setTab(next);
     setActionError('');
@@ -637,7 +659,7 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
         data={cards}
         numColumns={2}
         initialNumToRender={12}
-        keyExtractor={stock => stock.mint}
+        keyExtractor={card => card.key}
         contentContainerStyle={ui.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={tabShowsQuotes || (alertTab && Boolean(alertToken))
@@ -649,7 +671,12 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
           : undefined}
         renderItem={({ item, index }) => (
           <View style={[styles.tile, index % 2 === 0 ? styles.leftTile : styles.rightTile]}>
-            <StockCard stock={item} onOpen={openAsset} onQuickActions={stocksTab && !selectedMint ? openQuickActions : undefined} />
+            <StockCard
+              stock={item.quote}
+              group={item.listings.length > 1 ? item : undefined}
+              onOpen={openMarketCard}
+              onQuickActions={stocksTab && !selectedMint ? openMarketActions : undefined}
+            />
           </View>
         )}
         ListHeaderComponent={
@@ -740,6 +767,16 @@ export default function App({ initialAlertMint }: { initialAlertMint?: string } 
       {inlineDetail ? tradeBar : <BottomTabs active={tab} busy={busy} showWallet={isAndroid} onSelect={selectTab} />}
       {(!selectedMint || inlineDetail) && alertPopup}
       {(!selectedMint || inlineDetail) && assetSheet}
+      {providerCard && providerChoice && !selectedMint && (
+        <ProviderPicker
+          key={providerCard.key}
+          card={providerCard}
+          source={market?.source}
+          quickActions={providerChoice.mode === 'actions'}
+          onClose={() => setProviderChoice(undefined)}
+          onSelect={stock => providerChoice.mode === 'actions' ? openQuickActions(stock) : openAsset(stock.mint)}
+        />
+      )}
     </SafeAreaView>
   );
 

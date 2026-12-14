@@ -7,7 +7,7 @@ import App from '../App';
 import { api, solMint, type MarketSnapshot, type PriceAlert, type Stock } from '../api';
 import { BottomTabs } from '../BottomTabs';
 import { Action } from '../interface';
-import { BoardHeader } from '../MarketBoard';
+import { BoardHeader, defaultMarketFilters, marketCards, type MarketCard } from '../MarketBoard';
 import { MarketChart } from '../Markets';
 import { Notifications } from '../Notifications';
 import { StocksLoading } from '../StocksLoading';
@@ -100,14 +100,14 @@ function swapAmount(root: ReactTestInstance, symbol: string) {
   return root.findAllByType(Text).find(node => node.props.accessibilityLabel === 'Amount in ' + symbol)?.props.accessibilityValue.text;
 }
 
-async function closePopup(root: ReactTestInstance, onClose: () => void) {
+async function closePopup(root: ReactTestInstance, onClose: () => void, remaining = 0) {
   jest.useFakeTimers();
   try {
     await ReactTestRenderer.act(async () => {
       onClose();
       jest.advanceTimersByTime(250);
     });
-    expect(root.findAllByType(Modal)).toHaveLength(0);
+    expect(root.findAllByType(Modal)).toHaveLength(remaining);
   } finally {
     jest.useRealTimers();
   }
@@ -226,16 +226,16 @@ test('refreshes Stocks silently on resume and shows the indicator for a manual p
     await ReactTestRenderer.act(async () => { resume(); });
     expect(markets).toHaveBeenCalledTimes(2);
     expect(control().refreshing).toBe(false);
-    expect(list.props.data).toEqual(snapshot.stocks);
+    expect(list.props.data.map((card: MarketCard) => card.quote)).toEqual(snapshot.stocks);
     expect(sourceCredit()).toBe('Market data by CoinGecko');
     await ReactTestRenderer.act(async () => { finishRefresh(updated); });
-    expect(list.props.data).toEqual(updated.stocks);
+    expect(list.props.data.map((card: MarketCard) => card.quote)).toEqual(updated.stocks);
     expect(sourceCredit()).toBe('Market data by GeckoTerminal (CoinGecko)');
 
     await ReactTestRenderer.act(async () => { resume(); });
     expect(markets).toHaveBeenCalledTimes(3);
     expect(root.findAllByType(Action).some(node => node.props.label === 'Retry market data')).toBe(false);
-    expect(list.props.data).toEqual(updated.stocks);
+    expect(list.props.data.map((card: MarketCard) => card.quote)).toEqual(updated.stocks);
 
     await ReactTestRenderer.act(async () => { resume(); });
     expect(control().refreshing).toBe(false);
@@ -871,7 +871,8 @@ test('applies asset type and provider from a single Stocks popup, with search, c
   try {
     await ReactTestRenderer.act(async () => { app = ReactTestRenderer.create(<App />); });
     const root = app!.root;
-    const visible = () => root.findByType(FlatList).props.data as Stock[];
+    const visible = () => root.findByType(FlatList).props.data as MarketCard[];
+    const shownMints = () => visible().flatMap(card => card.listings.map(row => row.mint));
     const search = () => root.findAllByType(TextInput).find(node => node.props.accessibilityLabel === 'Search stocks')!;
     const header = () => root.findByType(BoardHeader);
     const filterButton = () => header().findAll(node => node.props.accessibilityLabel === 'Filter stocks')[0];
@@ -879,49 +880,51 @@ test('applies asset type and provider from a single Stocks popup, with search, c
     const choose = (label: string) => ReactTestRenderer.act(async () => { press(root, label)(); });
     const apply = () => closePopup(root, action(root, 'Apply filters'));
 
-    expect(visible()).toHaveLength(rows.length);
+    expect(visible()).toHaveLength(3);
     expect(header().findByType(Image).props.accessibilityLabel).toBe('TabStocks');
     expect(header().findAllByType(Text).map(node => node.props.children)).toEqual(['Market data by CoinGecko']);
     expect(filterButton().props.accessibilityValue.text).toBe('No active filters');
     const cardText = root.findAllByType(Text).map(node => node.props.children);
-    expect(cardText.filter(label => label === 'NVIDIA')).toHaveLength(4);
-    expect(cardText.filter(label => label === 'Invesco QQQ Trust')).toHaveLength(2);
+    expect(cardText.filter(label => label === 'NVIDIA')).toHaveLength(1);
+    expect(cardText.filter(label => label === 'Invesco QQQ Trust')).toHaveLength(1);
     expect(cardText).not.toContain('xStocks');
     expect(cardText).not.toContain('Backpack Securities');
     await ReactTestRenderer.act(async () => { search().props.onChangeText('invesco'); });
-    expect(visible().map(row => row.mint)).toEqual(['qqq-ondo', 'qqq-backpack', 'qqq-xstocks']);
+    expect(shownMints()).toEqual(['qqq-ondo', 'qqq-backpack', 'qqq-xstocks']);
+    await ReactTestRenderer.act(async () => { search().props.onChangeText('NVDAON'); });
+    expect(shownMints()).toEqual(['nvidia-xstocks', 'nvidia-ondo', 'nvidia-securitize', 'nvidia-backpack']);
     await ReactTestRenderer.act(async () => { search().props.onChangeText(''); });
     for (const issuer of ['xStocks', 'Ondo Finance', 'Securitize', 'Backpack Securities']) {
       await openFilters();
       await choose(issuer);
       await apply();
-      expect(visible().map(row => row.mint)).toEqual(rows.filter(row => row.issuer === issuer).map(row => row.mint));
+      expect(shownMints()).toEqual(rows.filter(row => row.issuer === issuer).map(row => row.mint));
     }
     await openFilters();
     await choose('All providers');
     await apply();
-    expect(visible()).toHaveLength(rows.length);
+    expect(visible()).toHaveLength(3);
 
     await openFilters();
     await choose('Ondo Finance');
     await choose('ETFs only');
     expect(root.findAllByType(Modal)).toHaveLength(1);
-    expect(visible()).toHaveLength(rows.length);
+    expect(visible()).toHaveLength(3);
     await apply();
-    expect(visible().map(row => row.mint)).toEqual(['qqq-ondo', 'spy-ondo']);
+    expect(shownMints()).toEqual(['qqq-ondo', 'spy-ondo']);
     expect(filterButton().props.accessibilityValue.text).toBe('ETFs, Ondo Finance');
     await ReactTestRenderer.act(async () => { search().props.onChangeText('qqq'); });
-    expect(visible().map(row => row.mint)).toEqual(['qqq-ondo']);
+    expect(shownMints()).toEqual(['qqq-ondo']);
 
     await openFilters();
     await choose('Securitize');
     await closePopup(root, press(root, 'Close filters'));
-    expect(visible().map(row => row.mint)).toEqual(['qqq-ondo']);
+    expect(shownMints()).toEqual(['qqq-ondo']);
 
     await openFilters();
     await ReactTestRenderer.act(async () => { action(root, 'Reset')(); });
     await apply();
-    expect(visible().map(row => row.mint)).toEqual(['qqq-ondo', 'qqq-backpack', 'qqq-xstocks']);
+    expect(shownMints()).toEqual(['qqq-ondo', 'qqq-backpack', 'qqq-xstocks']);
     expect(search().props.value).toBe('qqq');
 
     await openFilters();
@@ -929,13 +932,69 @@ test('applies asset type and provider from a single Stocks popup, with search, c
     await apply();
     expect(visible()).toHaveLength(0);
     await ReactTestRenderer.act(async () => { action(root, 'Reset filters')(); });
-    expect(visible()).toHaveLength(rows.length);
+    expect(visible()).toHaveLength(3);
     expect(search().props.value).toBe('');
     expect(filterButton().props.accessibilityValue.text).toBe('No active filters');
   } finally {
     await ReactTestRenderer.act(async () => { app?.unmount(); });
     global.fetch = savedFetch;
   }
+});
+
+test('picks an exact token from the grouped stock before opening the chart or quick actions', async () => {
+  const savedFetch = global.fetch;
+  const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+  const ondoMint = 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB';
+  const rows = [
+    { mint, ticker: 'NVDAX', name: 'NVIDIA xStock', assetId: 'nvidia', issuer: 'xStocks', assetType: 'stock', priceUsd: 120, change24h: 1, volume24hUsd: 100 },
+    { mint: ondoMint, ticker: 'NVDAON', name: 'NVIDIA (Ondo Tokenized Stock)', issuer: 'Ondo Finance', assetType: 'stock', priceUsd: 121, change24h: -1.5, volume24hUsd: 10000 },
+  ];
+  const calls = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({
+    stocks: rows, source: 'CoinGecko', candles: [],
+  }) });
+  global.fetch = calls;
+  let app: ReturnType<typeof ReactTestRenderer.create> | undefined;
+  try {
+    await ReactTestRenderer.act(async () => { app = ReactTestRenderer.create(<App />); });
+    const root = app!.root;
+    const card = root.findAll(node => node.props.accessibilityLabel === 'NVIDIA, NVDA, 2 listings' && typeof node.props.onLongPress === 'function')[0];
+    expect(card.props.accessibilityValue.text).toContain('$121.00, 24h change -1.50%, provider Ondo Finance');
+
+    await ReactTestRenderer.act(async () => { card.props.onLongPress(); });
+    expect(press(root, 'Ondo Finance, NVDAON')).toBeDefined();
+    expect(root.findAllByType(Text).some(node => node.props.children === 'NVDA · Choose a provider for quick actions')).toBe(true);
+    await closePopup(root, press(root, 'Close provider picker'));
+    expect(root.findAllByType(MarketChart)).toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => { card.props.onLongPress(); });
+    await closePopup(root, press(root, 'Ondo Finance, NVDAON'), 1);
+    expect(root.findAllByType(Text).some(node => node.props.children === 'NVDAON')).toBe(true);
+    await closePopup(root, press(root, 'Close quick actions'));
+
+    await ReactTestRenderer.act(async () => { card.props.onPress(); });
+    expect(press(root, 'xStocks, NVDAX')).toBeDefined();
+    const ondo = root.findAll(node => node.props.accessibilityLabel === 'Ondo Finance, NVDAON' && typeof node.props.onPress === 'function')[0];
+    expect(ondo.props.accessibilityValue.text).toContain('24-hour volume $10K');
+    await closePopup(root, ondo.props.onPress);
+    expect(root.findByType(MarketChart).props.stock.mint).toBe(ondoMint);
+    expect(calls.mock.calls.some(([url]) => url.startsWith(`${base}/v1/stocks/${ondoMint}/chart?`))).toBe(true);
+  } finally {
+    await ReactTestRenderer.act(async () => { app?.unmount(); });
+    global.fetch = savedFetch;
+    platform.restore();
+  }
+});
+
+test('keeps different share classes, asset types and conflicting asset IDs separate', () => {
+  const aShare = { mint: 'class-a-x', issuer: 'xStocks', ticker: 'GOOGLX', name: 'Alphabet xStock', assetId: 'alphabet-class-a', assetType: 'stock', priceUsd: 100, change24h: 0, volume24hUsd: 100 };
+  const separate = [
+    { ...aShare, mint: 'class-c-ondo', issuer: 'Ondo Finance', ticker: 'GOOGON', assetId: 'alphabet-class-c' },
+    { ...aShare, mint: 'unverified', issuer: 'Backpack Securities', ticker: 'GOOGL', assetId: undefined },
+    { ...aShare, mint: 'different-id', issuer: 'Securitize', ticker: 'GOOGL', assetId: 'other-asset' },
+    { ...aShare, mint: 'etf', assetType: 'etf' },
+  ];
+  expect(marketCards([aShare, ...separate], '', defaultMarketFilters).map(card => card.listings.map(row => row.mint)))
+    .toEqual([[aShare.mint], ...separate.map(stock => [stock.mint])]);
 });
 
 test('keeps guest favorites after relaunch and makes them removable without a wallet', async () => {
